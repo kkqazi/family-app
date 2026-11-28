@@ -36,14 +36,21 @@ export function StoreProvider({ children }) {
     if (!user || !access) return;
     const offs = [onSnapshot(famRef(), s => setFamily(s.exists() ? s.data() : null))];
     offs.push(onSnapshot(item('private', 'invite'), s => setInvite(s.exists() ? s.data().code : null), () => setInvite(null)));
-    ['members', 'events', 'ideas', 'posts', 'photos', 'access'].forEach(name => {
+    ['members', 'events', 'ideas', 'posts', 'photos'].forEach(name => {
       offs.push(onSnapshot(col(name), snap => {
         const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        setData(prev => ({ ...prev, [name === 'access' ? 'accessList' : name]: list }));
+        setData(prev => ({ ...prev, [name]: list }));
       }, () => {}));
     });
     return () => offs.forEach(f => f());
   }, [user, access && access.id]);
+
+  // join log: only admins can read everyone's access record (with join date/time)
+  const amAdmin = !!(user && family && (family.admins || []).includes(user.uid));
+  useEffect(() => {
+    if (!user || !access || !amAdmin) { setData(prev => ({ ...prev, accessList: [] })); return; }
+    return onSnapshot(col('access'), snap => setData(prev => ({ ...prev, accessList: snap.docs.map(d => ({ id: d.id, ...d.data() })) })), () => {});
+  }, [user, access && access.id, amAdmin]);
 
   const me = useMemo(() => access && data.members.find(m => m.id === access.memberId) || null, [access, data.members]);
   const isAdmin = !!(user && family && (family.admins || []).includes(user.uid));

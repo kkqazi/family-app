@@ -25,10 +25,10 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Who has joined. You join by writing your own record with the right family code.
+    // Who has joined (with join date/time). You see your own record; only admins see everyone's.
     match /families/main/access/{uid} {
-      allow get: if signedIn() && (uid == request.auth.uid || isIn());
-      allow list: if isIn();
+      allow get: if signedIn() && (uid == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
       allow create: if signedIn() && uid == request.auth.uid
         && request.resource.data.role == 'member'
         && (request.auth.uid in get(famPath()).data.admins

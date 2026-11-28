@@ -124,7 +124,9 @@ export function PushCard() {
 
 function Settings({ refresh }) {
   const { user, me, family, isAdmin, invite, members, actions, accessList } = useStore(); const toast = useToast();
-  const all = accessList || [];
+  const when = a => { const j = a.joinedAt; if (typeof j === 'number') return j; const t = j && j.toDate ? j.toDate() : null; return t ? t.getTime() : 0; };
+  const all = [...(accessList || [])].sort((a, b) => when(b) - when(a));
+  const stamp = ms => { if (!ms) return 'just now'; const d = new Date(ms), z = n => String(n).padStart(2, '0'); return `${z(d.getDate())}-${z(d.getMonth() + 1)}-${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`; };
   const [p, setP] = useState({ ...prefs }); const [fam, setFam] = useState(family ? family.name : '');
   const set = (k, v) => setP(x => ({ ...x, [k]: v }));
   return <>
@@ -154,11 +156,11 @@ function Settings({ refresh }) {
           <button className="btn sm" onClick={async () => { const msg = `Join our family app 💚\n1) Open ${location.origin}\n2) Add it to your Home Screen\n3) Sign in and enter the family code: ${invite}`; if (navigator.share) { try { await navigator.share({ text: msg }); } catch (e) { /* cancelled */ } } else { await navigator.clipboard.writeText(msg); toast('Invite copied — paste it into WhatsApp'); } }}>Share invite</button>
           <button className="btn sm ghost" style={{ marginLeft: 8 }} onClick={async () => { await actions.newInviteCode(); toast('New code made — the old one no longer works'); }}>New code</button>
         </div>
-        <label className="l" style={{ marginTop: 18 }}>People who have joined</label>
-        {all.map(a => { const m = members.find(x => x.id === a.memberId); const adm = (family.admins || []).includes(a.id); return <div className="row" key={a.id}>
-          <Avatar m={m || { name: a.name || a.email }} size={34} /><div className="grow"><div className="nm">{m ? m.name : (a.name || 'Not linked yet')}{adm && <span className="pill" style={{ marginLeft: 6 }}>Admin</span>}</div><div className="ds">{a.email}</div></div>
-          {a.id !== user.uid && <><button className="btn sm ghost" onClick={() => actions.setAdmin(a.id, !adm)}>{adm ? 'Remove admin' : 'Make admin'}</button>
-            <button className="btn sm danger" style={{ marginLeft: 6 }} onClick={async () => { if (window.confirm('Remove ' + (m ? m.name : a.email) + ' from the app?')) await actions.removeAccess(a.id); }}>Remove</button></>}
+        <label className="l" style={{ marginTop: 18 }}>Join log · newest first ({all.length}) · only admins see this</label>
+        {all.map(a => { const m = members.find(x => x.id === a.memberId); const adm = (family.admins || []).includes(a.id); return <div key={a.id} style={{ padding: "8px 0", borderBottom: "1px solid rgba(0,0,0,.06)" }}><div className="row" style={{ border: 0, padding: 0 }}>
+          <Avatar m={m || { name: a.name || a.email }} size={34} /><div className="grow"><div className="nm">{m ? m.name : (a.name || 'Not linked yet')}{adm && <span className="pill" style={{ marginLeft: 6 }}>Admin</span>}</div><div className="ds">{a.email}</div><div className="ds">🕒 Joined {stamp(when(a))}</div></div></div>
+          {a.id !== user.uid && <div className="acts" style={{ justifyContent: 'flex-start', marginTop: 6, paddingLeft: 44 }}><button className="btn sm ghost" onClick={() => actions.setAdmin(a.id, !adm)}>{adm ? 'Remove admin' : 'Make admin'}</button>
+            <button className="btn sm danger" style={{ marginLeft: 6 }} onClick={async () => { if (window.confirm('Remove ' + (m ? m.name : a.email) + ' from the app?')) await actions.removeAccess(a.id); }}>Remove</button></div>}
         </div>; })}
       </Card>}
     </div>
