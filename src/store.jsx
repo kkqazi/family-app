@@ -20,7 +20,7 @@ export function StoreProvider({ children }) {
   const [famExists, setFamExists] = useState(undefined);
   const [family, setFamily] = useState(null);
   const [invite, setInvite] = useState(null);
-  const [data, setData] = useState({ members: [], events: [], ideas: [], posts: [], photos: [], tripItems: [], accessList: [], visits: [] });
+  const [data, setData] = useState({ members: [], events: [], ideas: [], posts: [], photos: [], tripItems: [], todos: [], accessList: [], visits: [] });
 
   useEffect(() => onAuthStateChanged(auth, u => { setUser(u || null); if (!u) { setAccess(undefined); setFamExists(undefined); } }), []);
 
@@ -37,7 +37,7 @@ export function StoreProvider({ children }) {
     if (!user || !access) return;
     const offs = [onSnapshot(famRef(), s => setFamily(s.exists() ? s.data() : null))];
     offs.push(onSnapshot(item('private', 'invite'), s => setInvite(s.exists() ? s.data().code : null), () => setInvite(null)));
-    ['members', 'events', 'ideas', 'posts', 'photos', 'tripItems'].forEach(name => {
+    ['members', 'events', 'ideas', 'posts', 'photos', 'tripItems', 'todos'].forEach(name => {
       offs.push(onSnapshot(col(name), snap => {
         const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         setData(prev => ({ ...prev, [name]: list }));
@@ -145,6 +145,22 @@ export function StoreProvider({ children }) {
       await setDoc(item('visits', id), { uid: u.uid, memberId: by, device, at: serverTimestamp() });
       await updateDoc(item('access', u.uid), { lastSeen: serverTimestamp() }).catch(() => {});
     },
+    /* ---- shared to-do list ---- */
+    async addTodo(d) {
+      const id = uid();
+      await setDoc(item('todos', id), { title: d.title, note: d.note || '', list: d.list || 'other', assignee: d.assignee || '', due: d.due || '', link: d.link || '', linkTitle: d.linkTitle || '', linkImg: d.linkImg || '', pic: d.pic || '', done: false, doneBy: '', doneAt: null, by, createdAt: serverTimestamp() });
+      announce('todos', id);
+      return id;
+    },
+    async editTodo(id, d, reassigned) { await updateDoc(item('todos', id), d); if (reassigned) apiJSON('/api/notify', { c: 'todos', id, assigned: true }).catch(() => {}); },
+    async toggleTodo(t) {
+      const done = !t.done;
+      await updateDoc(item('todos', t.id), { done, doneBy: done ? by : '', doneAt: done ? serverTimestamp() : null });
+      if (done && t.by !== by) apiJSON('/api/notify-done', { id: t.id }).catch(() => {});
+    },
+    async takeTodo(t) { await updateDoc(item('todos', t.id), { assignee: by }); },
+    deleteTodo: id => deleteDoc(item('todos', id)),
+    linkInfo: url => api('/api/linkinfo?url=' + encodeURIComponent(url)),
     /* ---- opt-in last location (only the person and admins can read it) ---- */
     async shareLocation(prec) {
       const u = auth.currentUser, loc = await currentLocation(prec);

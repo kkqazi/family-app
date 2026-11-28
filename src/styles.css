@@ -196,3 +196,47 @@ button.tile{text-align:left;font:inherit}
 .note .by .x{margin-left:auto}
 .swatches{display:flex;gap:8px}.swatches button{width:30px;height:30px;border-radius:50%;border:2px solid transparent}.swatches button.on{border-color:var(--ink)}
 .ch .btn{white-space:nowrap;flex:0 0 auto}
+/* ---------- to-do ---------- */
+.todo{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.todo:first-child{border-top:0;padding-top:2px}
+.todo .grow{flex:1;min-width:0}
+.todo .nm{font-weight:800;font-size:16px;line-height:1.3}
+.todo .ds{font-size:13px;color:var(--muted);margin-top:3px;display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+.todo.done .nm{text-decoration:line-through;opacity:.55}
+.tick{width:28px;height:28px;border-radius:50%;border:2.5px solid #B9C7C4;flex:0 0 auto;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:15px;margin-top:1px}
+.tick.on{background:var(--teal2);border-color:var(--teal2)}
+.todo .att{flex-basis:100%;display:flex;gap:8px;padding-left:40px;flex-wrap:wrap}
+.todo .att > a > img{width:64px;height:64px;border-radius:12px;object-fit:cover;display:block}
+.lp{display:flex;align-items:center;gap:10px;background:#F6F4EF;border:1px solid var(--line);border-radius:14px;padding:6px 12px 6px 6px;text-decoration:none;color:var(--ink);max-width:100%;min-width:0;flex:1}
+.lp img{width:52px;height:52px;border-radius:10px;object-fit:contain;background:#fff;flex:0 0 auto}
+.lp span{min-width:0;display:flex;flex-direction:column}
+.lp b{font-size:14px;font-weight:800;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.lp small{font-size:12px;color:var(--muted)}
+.todo .take{margin-left:40px}
+.todo.big .nm{font-size:19px}.todo.big .tick{width:34px;height:34px}
+.steps{padding-left:20px;line-height:1.55;margin:4px 0 12px}.steps li{margin-bottom:6px}
+/* ---------- tablet hub ---------- */
+.hub{min-height:100vh;background:linear-gradient(160deg,#0B4744,#0F5E5A 40%,#14756F);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 18px 18px;display:flex;flex-direction:column}
+.hub .strip{margin:0 -18px;padding-left:18px}
+.hub-top{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.hub-clock{font-size:96px;font-weight:900;letter-spacing:-3px;line-height:1}
+.blink{animation:bl 2s steps(1) infinite}@keyframes bl{50%{opacity:.35}}
+.hub-date{font-size:20px;font-weight:700;opacity:.92}.hub-date b{font-size:28px;font-weight:900;display:block}
+.hub-wx{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.12);border-radius:22px;padding:10px 16px;color:#fff;text-align:left}
+.hub-wx .e{font-size:48px}.hub-wx b{font-size:34px;font-weight:900;display:block;line-height:1}.hub-wx small{display:block;font-size:14px;opacity:.9;font-weight:700}
+.hub-exit{margin-left:auto;align-self:flex-start;color:#fff;opacity:.35;font-size:20px;padding:8px 12px}
+.hub-grid{flex:1;display:grid;grid-template-columns:1.15fr 1.25fr 1fr;gap:14px;min-height:0}
+@media(max-width:900px){.hub-grid{grid-template-columns:1fr 1fr}.hub-photo{grid-column:1/-1;order:-1;min-height:280px}}
+@media(max-width:600px){.hub-grid{grid-template-columns:1fr}.hub-clock{font-size:64px}}
+.hub-card{background:rgba(255,255,255,.96);color:var(--ink);border-radius:24px;padding:16px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.hub-card h3{margin:0 0 6px;font-size:18px;font-weight:900}
+.hub-scroll{overflow-y:auto;flex:1;min-height:0;max-height:62vh}
+.hub-photo{padding:0;position:relative;background:#111;align-items:center;justify-content:center;min-height:320px}
+.hub-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:fadein 1.2s}
+@keyframes fadein{from{opacity:0}}
+.hub-photo .cap{position:absolute;left:0;right:0;bottom:0;padding:30px 16px 14px;background:linear-gradient(transparent,rgba(0,0,0,.65));color:#fff;font-weight:800}
+.hub-photo .empty{color:#ccc}
+.hub-pr{background:#F2FAF8;border-radius:16px;padding:10px 12px;margin-bottom:12px;font-size:16px}
+.hub-note{margin-top:10px;font-size:13px;opacity:.8;text-align:center}
+.hub-night{position:fixed;inset:0;background:rgba(0,0,0,.9);color:#9AA;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%}
+.hub-night .hub-clock{font-size:120px;color:#5f7a78}

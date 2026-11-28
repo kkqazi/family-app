@@ -10,11 +10,13 @@ import { mapLink } from '../location.js';
 import { first, flag, ago, callWindows, prefs, savePrefs, baseCurrency, CURRENCIES, IDEA_CATS, tsMs, isStandalone, isIOS, lsGet, lsSet } from '../util.js';
 import { ext, loadNews, convert, loadFx } from '../ext.js';
 
-const TILES = [['news', '📰', 'News', 'Headlines near each family city'], ['ideas', '💡', 'Ideas', 'Gifts, trips, reunions — vote!'], ['call', '📞', 'Call planner', 'When is everyone awake?'],
+const TILES = [['family', '👨‍👩‍👧', 'Family', 'Everyone, by city · WhatsApp'], ['hub', '🖥', 'Tablet mode', 'Always-on screen for the kitchen'], ['news', '📰', 'News', 'Headlines near each family city'], ['ideas', '💡', 'Ideas', 'Gifts, trips, reunions — vote!'], ['call', '📞', 'Call planner', 'When is everyone awake?'],
   ['money', '💱', 'Money', 'Currency converter'], ['prayer', '🕌', 'Prayer times', 'Every family city'], ['settings', '⚙️', 'Settings', 'You, notifications, family admin']];
 
-export default function More({ sub, setSub, places, refresh }) {
+export default function More({ sub, setSub, places, refresh, onHub, family }) {
   const back = <button className="back" onClick={() => setSub('')}>‹ More</button>;
+  if (sub === 'family') return <>{back}{family}</>;
+  if (sub === 'hub') return <>{back}<HubSetup onHub={onHub} /></>;
   if (sub === 'news') return <>{back}<News places={places} /></>;
   if (sub === 'ideas') return <>{back}<Ideas /></>;
   if (sub === 'call') return <>{back}<Call places={places} /></>;
@@ -170,6 +172,24 @@ function Settings({ refresh }) {
       </Card>}
       {isAdmin && <ActivityLog all={all} visits={visits || []} members={members} stamp={stamp} />}
     </div>
+  </>;
+}
+
+function HubSetup({ onHub }) {
+  return <>
+    <div className="h1">Tablet mode</div>
+    <div className="muted" style={{ marginBottom: 12 }}>Turns this device into an always-on family screen: big clock, weather, world clocks, the to-do list, a photo slideshow, birthdays, plans and prayer times. Everything updates live.</div>
+    <Card title="Set up the tablet">
+      <ol className="steps">
+        <li>On the tablet, open <b>{location.host}</b> and sign in (your account is fine).</li>
+        <li>iPad: Share ⬆︎ → <b>Add to Home Screen</b>, then open <b>Family</b> from the Home Screen. Android: menu ⋮ → <b>Install app</b>.</li>
+        <li>Tap <b>Start tablet mode</b> below. The tablet remembers it and opens straight into it next time.</li>
+        <li>Keep it plugged in. iPad: Settings → Display &amp; Brightness → <b>Auto-Lock → Never</b>. Android: Settings → Display → Screen timeout (longest), or Developer options → <b>Stay awake</b> while charging.</li>
+        <li>Optional, iPad: Settings → Accessibility → <b>Guided Access</b> keeps it locked to this app.</li>
+      </ol>
+      <div className="sm muted">It dims itself from 23:00 to 06:00 (tap to wake). Tap ✕ in the top corner to leave tablet mode.</div>
+      <div className="acts" style={{ justifyContent: 'flex-start' }}><button className="btn" onClick={onHub}>Start tablet mode</button></div>
+    </Card>
   </>;
 }
 

@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from './store.jsx';
 import { Avatar, WorldStrip, useExt, useSheet } from './ui.jsx';
 import WeatherSheet from './screens/Weather.jsx';
+import Todo from './screens/Todo.jsx';
+import Hub from './screens/Hub.jsx';
 import Auth from './screens/Auth.jsx';
 import Join from './screens/Join.jsx';
 import { Home, Family, Plans, Photos, Wall } from './screens/Main.jsx';
@@ -10,7 +12,9 @@ import { placesOf, DAYS, dmy, isoOf, first, prefs, baseCurrency, isStandalone } 
 import { loadWeather, loadPrayer, loadFx, prayerFor } from './ext.js';
 import { apiJSON } from './api.js';
 
-const TABS = [['home', '🏠', 'Home'], ['family', '👨‍👩‍👧', 'Family'], ['plans', '📅', 'Plans'], ['photos', '📸', 'Photos'], ['wall', '💬', 'Wall'], ['more', '✨', 'More']];
+const TABS = [['home', '🏠', 'Home'], ['todo', '✅', 'To-do'], ['plans', '📅', 'Plans'], ['photos', '📸', 'Photos'], ['wall', '💬', 'Wall'], ['more', '✨', 'More']];
+// links shared into the app (Android share sheet) or opened from a notification
+const START = (() => { const q = new URLSearchParams(location.search); const share = (q.get('url') || q.get('text')) ? { title: q.get('title') || '', text: q.get('text') || '', url: q.get('url') || '' } : null; const tab = share ? 'todo' : (q.get('tab') || ''); if (location.search) history.replaceState(null, '', '/'); return { share, tab }; })();
 
 export default function App() {
   const s = useStore();
@@ -28,8 +32,10 @@ function deviceName() {
 
 function Shell() {
   useExt();
-  const { me, members, events, family, actions, access } = useStore(); const { open } = useSheet();
-  const [tab, setTab] = useState('home'); const [sub, setSub] = useState(''); const [plansView, setPlansView] = useState('events');
+  const { me, members, events, family, actions, access, todos } = useStore(); const { open } = useSheet();
+  const [tab, setTab] = useState(TABS.some(t => t[0] === START.tab) ? START.tab : 'home'); const [share, setShare] = useState(START.share);
+  const [hub, setHub] = useState(localStorage.getItem('fam_hub') === '1');
+  const setHubMode = on => { localStorage.setItem('fam_hub', on ? '1' : '0'); setHub(on); window.scrollTo(0, 0); if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }; const [sub, setSub] = useState(''); const [plansView, setPlansView] = useState('events');
   const [, force] = useState(0); const refresh = () => force(x => x + 1);
   const places = useMemo(() => placesOf(members), [members]);
   const placeKey = places.map(p => p.key).join(';');
@@ -37,12 +43,13 @@ function Shell() {
   useEffect(() => { loadWeather(places); if (prefs.prayer) loadPrayer(places); }, [placeKey, prefs.prayer]);
   useEffect(() => { loadFx(baseCurrency(me)); }, [me && me.cc, prefs.base]);
   // keep the server's copy of birthdays + plans fresh for the 07:00 digest notification
-  const stateSig = JSON.stringify([members.map(m => [m.name, m.birthday, m.tz, m.city]), events.map(e => [e.title, e.start])]);
+  const openTodos = todos.filter(t => !t.done && t.due).map(t => ({ title: t.title, due: t.due, who: (members.find(m => m.id === t.assignee) || {}).name ? first(members.find(m => m.id === t.assignee).name) : '' }));
+  const stateSig = JSON.stringify([members.map(m => [m.name, m.birthday, m.tz, m.city]), events.map(e => [e.title, e.start]), openTodos]);
   useEffect(() => {
     if (!members.length) return;
     const t = setTimeout(() => {
       if (localStorage.getItem('fam_stateSig') === stateSig) return;
-      apiJSON('/api/state', { members: members.map(m => ({ name: m.name, birthday: m.birthday, tz: m.tz, city: m.city })), events: events.map(e => ({ title: e.title, start: e.start })) })
+      apiJSON('/api/state', { members: members.map(m => ({ name: m.name, birthday: m.birthday, tz: m.tz, city: m.city })), events: events.map(e => ({ title: e.title, start: e.start })), todos: openTodos })
         .then(() => localStorage.setItem('fam_stateSig', stateSig)).catch(() => {});
     }, 4000);
     return () => clearTimeout(t);
@@ -71,7 +78,10 @@ function Shell() {
   // other screens can jump here, e.g. a holiday row opens its trip planner
   useEffect(() => {
     const h = e => go(e.detail.tab, e.detail.view);
-    window.addEventListener('fam:go', h); return () => window.removeEventListener('fam:go', h);
+    window.addEventListener('fam:go', h);
+    const sw = e => e.data && e.data.tab && go(e.data.tab);
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', sw);
+    return () => { window.removeEventListener('fam:go', h); if (navigator.serviceWorker) navigator.serviceWorker.removeEventListener('message', sw); };
   }, []);
 
   const go = (t, x) => { setTab(t); if (t === 'more') setSub(x || ''); if (t === 'plans' && x) setPlansView(x); window.scrollTo(0, 0); };
@@ -79,6 +89,7 @@ function Shell() {
   const myPlace = me && places.find(p => p.tz === me.tz && p.city === me.city);
   const hj = prefs.prayer && myPlace && prayerFor(myPlace);
 
+  if (hub) return <Hub places={places} onExit={() => setHubMode(false)} />;
   return <>
     <header className="top">
       <div className="wrap">
@@ -91,11 +102,11 @@ function Shell() {
     </header>
     <main><div className="wrap">
       {tab === 'home' && <Home places={places} go={go} />}
-      {tab === 'family' && <Family places={places} />}
+      {tab === 'todo' && <Todo share={share} clearShare={() => setShare(null)} />}
       {tab === 'plans' && <Plans view={plansView} setView={setPlansView} />}
       {tab === 'photos' && <Photos />}
       {tab === 'wall' && <Wall />}
-      {tab === 'more' && <More sub={sub} setSub={setSub} places={places} refresh={refresh} />}
+      {tab === 'more' && <More sub={sub} setSub={setSub} places={places} refresh={refresh} onHub={() => setHubMode(true)} family={<Family places={places} />} />}
     </div></main>
     <nav className="bn">{TABS.map(t => <button key={t[0]} className={tab === t[0] ? 'on' : ''} onClick={() => go(t[0])}><span className="i">{t[1]}</span>{t[2]}</button>)}</nav>
   </>;

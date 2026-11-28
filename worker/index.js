@@ -74,9 +74,9 @@ async function allSubs(env) {
   } while (cursor);
   return out;
 }
-async function pushAll(env, msg, exceptMemberId, onlyUids) {
+async function pushAll(env, msg, exceptMemberId, onlyUids, onlyMembers) {
   const keys = await vapid(env);
-  const people = (await allSubs(env)).filter(p => p.memberId !== exceptMemberId && (!onlyUids || onlyUids.includes(p.uid)));
+  const people = (await allSubs(env)).filter(p => p.memberId !== exceptMemberId && (!onlyUids || onlyUids.includes(p.uid)) && (!onlyMembers || onlyMembers.includes(p.memberId)));
   let sent = 0;
   for (const p of people) {
     const keep = [];
@@ -137,6 +137,29 @@ async function news(place, ctx, debug) {
   return body;
 }
 
+/* ---------- link previews ---------- */
+export async function linkInfo(link, ctx) {
+  const cache = caches.default, key = new Request('https://cache.family/link/' + encodeURIComponent(link));
+  const hit = await cache.match(key); if (hit) return hit.json();
+  const site = new URL(link).hostname.replace(/^www\./, '');
+  let out = { title: '', image: '', site };
+  try {
+    const r = await fetch(link, { headers: { 'user-agent': UA, 'accept': 'text/html', 'accept-language': 'en-GB,en;q=0.9' }, redirect: 'follow', signal: AbortSignal.timeout(7000) });
+    if (r.ok && (r.headers.get('content-type') || '').includes('html')) {
+      const html = (await r.text()).slice(0, 400000);
+      const meta = n => { const m = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${n}["'][^>]*content=["']([^"']+)["']`, 'i')) || html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']${n}["']`, 'i')); return m ? decode(m[1]) : ''; };
+      const t = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      out.title = (meta('og:title') || meta('twitter:title') || (t ? decode(t[1]) : '')).replace(/\s+/g, ' ').trim().slice(0, 160);
+      let img = meta('og:image') || meta('twitter:image');
+      if (!img) { const a = html.match(/id=["']landingImage["'][^>]*data-old-hires=["']([^"']+)["']/i) || html.match(/data-old-hires=["']([^"']+)["']/i); if (a) img = a[1]; }
+      if (img) { try { out.image = new URL(img, r.url || link).toString(); } catch (e) { /* ignore */ } }
+      if (/^(amazon\.[a-z.]+|robot check)$/i.test(out.title)) out.title = '';
+    }
+  } catch (e) { /* site blocked or slow — fall back to the domain name */ }
+  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(out), { headers: { 'cache-control': 'public, max-age=86400' } })));
+  return out;
+}
+
 /* ---------- daily digest (cron runs hourly; sends once, at 07:00 UK) ---------- */
 function ymd(tz, d) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false }).formatToParts(d).map(x => [x.type, x.value]));
@@ -149,7 +172,7 @@ async function digest(env, force) {
   if (!force && await env.BUCKET.head(mark)) return 'already sent';
   const s = await env.BUCKET.get('state/family.json');
   if (!s) return 'no state yet';
-  const { members = [], events = [] } = await s.json();
+  const { members = [], events = [], todos = [] } = await s.json();
   const tom = new Date(now.getTime() + 86400000), lines = [];
   members.forEach(m => {
     if (!m.birthday) return;
@@ -159,6 +182,7 @@ async function digest(env, force) {
   });
   const t1 = ymd(TZ, tom).iso;
   events.forEach(e => { if (e.start === uk.iso) lines.push(`📅 Today: ${e.title}`); else if (e.start === t1) lines.push(`📅 Tomorrow: ${e.title}`); });
+  todos.forEach(t => { if (t.due && t.due <= uk.iso) lines.push(`📝 ${t.due < uk.iso ? 'Overdue' : 'Due today'}: ${t.title}${t.who ? ' (' + t.who + ')' : ''}`); });
   await env.BUCKET.put(mark, '1');
   if (!lines.length) return 'nothing today';
   await pushAll(env, { title: 'Family today', body: lines.join('\n'), url: '/' });
@@ -229,14 +253,21 @@ async function api(req, env, ctx, url) {
 
   // Something new was added: read it from the database (as the caller) and tell everyone else
   if (p === '/api/notify' && m === 'POST') {
-    const { c, id } = await req.json();
-    if (!['posts', 'photos', 'events', 'ideas', 'tripItems'].includes(c) || !/^[A-Za-z0-9_-]{4,60}$/.test(id || '')) return err(400, 'Bad request');
+    const { c, id, assigned } = await req.json();
+    if (!['posts', 'photos', 'events', 'ideas', 'tripItems', 'todos'].includes(c) || !/^[A-Za-z0-9_-]{4,60}$/.test(id || '')) return err(400, 'Bad request');
     const doc = await fsGet(env, me.token, `families/main/${c}/${id}`);
     if (!doc) return err(404, 'Not found');
     const d = fields(doc);
     if (d.by !== me.memberId) return err(403, 'Only the author can announce this');
     const who = String(fields(await fsGet(env, me.token, `families/main/members/${d.by}`)).name || 'Someone').split(' ')[0];
     const dmy = iso => { const x = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return x ? `${x[3]}-${x[2]}-${x[1]}` : ''; };
+    if (c === 'todos') {
+      const lists = { shop: 'Shopping', gift: 'Gifts', home: 'Home', travel: 'Travel', other: 'the to-do list' };
+      const due = d.due ? ' · by ' + dmy(d.due) : '';
+      if (d.assignee && d.assignee !== me.memberId) ctx.waitUntil(pushAll(env, { title: `📌 ${who} asked you`, body: String(d.title).slice(0, 160) + due, url: '/?tab=todo' }, me.memberId, null, [d.assignee]));
+      else if (!assigned) ctx.waitUntil(pushAll(env, { title: `📝 ${who} added to ${lists[d.list] || lists.other}`, body: String(d.title).slice(0, 160) + due, url: '/?tab=todo' }, me.memberId));
+      return json({ ok: true });
+    }
     const msg = c === 'posts' ? { title: `📣 ${who} posted`, body: String(d.text || '').slice(0, 180) }
       : c === 'photos' ? { title: `📸 ${who} added a photo`, body: d.caption || 'New photo in the family album' }
       : c === 'events' ? { title: `📅 New plan: ${d.title}`, body: [dmy(d.start), d.end ? '→ ' + dmy(d.end) : '', d.place || '', '· added by ' + who].join(' ').trim() }
@@ -247,6 +278,24 @@ async function api(req, env, ctx, url) {
       : { title: `💡 New idea from ${who}`, body: String(d.text || '').slice(0, 180) };
     ctx.waitUntil(pushAll(env, { ...msg, url: '/' }, me.memberId));
     return json({ ok: true });
+  }
+
+  // A to-do was ticked off: tell the person who added it
+  if (p === '/api/notify-done' && m === 'POST') {
+    const { id } = await req.json();
+    if (!/^[A-Za-z0-9_-]{4,60}$/.test(id || '')) return err(400, 'Bad request');
+    const d = fields(await fsGet(env, me.token, `families/main/todos/${id}`));
+    if (!d.done || d.doneBy !== me.memberId || !d.by || d.by === me.memberId) return json({ ok: true, skipped: true });
+    const who = String(fields(await fsGet(env, me.token, `families/main/members/${me.memberId}`)).name || 'Someone').split(' ')[0];
+    ctx.waitUntil(pushAll(env, { title: `✅ ${who} did it`, body: String(d.title || '').slice(0, 160), url: '/?tab=todo' }, me.memberId, null, [d.by]));
+    return json({ ok: true });
+  }
+
+  // Title + picture for a pasted link (Amazon, any shop or website) so the to-do shows a preview
+  if (p === '/api/linkinfo' && m === 'GET') {
+    let u; try { u = new URL(url.searchParams.get('url') || ''); } catch (e) { return err(400, 'Bad link'); }
+    if (!/^https?:$/.test(u.protocol) || /^(localhost|\d+\.\d+\.\d+\.\d+|\[)/.test(u.hostname)) return err(400, 'Bad link');
+    return json(await linkInfo(u.toString(), ctx));
   }
 
   // Someone has just joined and picked their name: tell the admins (once per person)
@@ -267,7 +316,8 @@ async function api(req, env, ctx, url) {
     const body = await req.json();
     const members = (body.members || []).slice(0, 500).map(x => ({ name: String(x.name || '').slice(0, 80), birthday: String(x.birthday || '').slice(0, 10), tz: String(x.tz || ''), city: String(x.city || '').slice(0, 60) }));
     const events = (body.events || []).slice(0, 500).map(x => ({ title: String(x.title || '').slice(0, 120), start: String(x.start || '').slice(0, 10) }));
-    await env.BUCKET.put('state/family.json', JSON.stringify({ members, events, at: Date.now() }));
+    const todos = (body.todos || []).slice(0, 300).map(x => ({ title: String(x.title || '').slice(0, 120), due: String(x.due || '').slice(0, 10), who: String(x.who || '').slice(0, 40) }));
+    await env.BUCKET.put('state/family.json', JSON.stringify({ members, events, todos, at: Date.now() }));
     return json({ ok: true });
   }
   if (p === '/api/digest/test' && m === 'POST') return json({ result: await digest(env, true) });

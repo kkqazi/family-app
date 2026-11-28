@@ -4,13 +4,15 @@ import { Avatar, Card, Empty, useSheet, useToast, useTick } from '../ui.jsx';
 import { MemberForm, EventForm } from './forms.jsx';
 import { BirthdayRow, EventRow, Slot, Post, PrayerCard, MoneyCard } from './blocks.jsx';
 import TripPage from './Trip.jsx';
+import { TodoRow, TodoForm } from './Todo.jsx';
 import { resize, greeting, first, nextBirthday, myToday, callWindows, flag, timeIn, temp, tsMs, prefs, baseCurrency, ago, dmy, isStandalone, isIOS } from '../util.js';
 import { wxFor, wxIcon } from '../ext.js';
 
 /* ================= HOME ================= */
 export function Home({ places, go }) {
   useTick(60000);
-  const { me, members, events, posts, photos } = useStore(); const { open } = useSheet();
+  const { me, members, events, posts, photos, todos } = useStore(); const { open } = useSheet();
+  const myTodos = todos.filter(x => !x.done && (!me || x.assignee === me.id || !x.assignee)).sort((a, b) => (me && a.assignee === me.id ? 0 : 1) - (me && b.assignee === me.id ? 0 : 1) || ((a.due || '9999') < (b.due || '9999') ? -1 : 1));
   const bds = members.map(nextBirthday).filter(Boolean).sort((a, b) => a.days - b.days);
   const today = bds.filter(b => b.days === 0);
   const t = myToday();
@@ -24,13 +26,18 @@ export function Home({ places, go }) {
   return <>
     <InstallTip />
     <div className="h1">{greeting()}{me ? ', ' + first(me.name) : ''} 👋</div>
-    <div className="muted" style={{ marginBottom: 14 }}>{members.length} family members in {places.length} {places.length === 1 ? 'place' : 'places'}</div>
+    <button className="muted left" style={{ marginBottom: 14, display: 'block' }} onClick={() => go('more', 'family')}>{members.length} family members in {places.length} {places.length === 1 ? 'place' : 'places'} ›</button>
     {today.map(b => <div key={b.m.id} className="banner"><span className="e">🎂</span><div><b>Happy birthday, {first(b.m.name)}!</b><div className="sm">It’s their birthday today in {b.m.city}{b.age ? ' · turning ' + b.age : ''}. Send some love on the Wall 💬</div></div></div>)}
     <div className="grid two">
       <Card title="🎂 Birthdays" action="See all" onAction={() => go('plans', 'birthdays')}>
         {bds.slice(0, 4).map(b => <BirthdayRow key={b.m.id} b={b} />)}
         {!bds.length && <Empty>No birthdays yet — add them in Family</Empty>}
         {missing > 0 && <div className="sm muted" style={{ marginTop: 6 }}>{missing} birthdays still to add · <button className="inl" onClick={() => go('family')}>add</button></div>}
+      </Card>
+      <Card title={'✅ To-do' + (myTodos.length ? ' · ' + myTodos.length : '')} action="See all" onAction={() => go('todo')}>
+        {myTodos.slice(0, 4).map(x => <TodoRow key={x.id} t={x} />)}
+        {!myTodos.length && <Empty>Nothing for you right now 🎉</Empty>}
+        <button className="btn ghost block" style={{ marginTop: 8 }} onClick={() => open(<TodoForm />)}>+ Add a to-do</button>
       </Card>
       <Card title="📅 Coming up" action="+ Add" onAction={() => open(<EventForm />)}>
         {up.map(e => <EventRow key={e.id} e={e} />)}
