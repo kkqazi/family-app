@@ -20,6 +20,31 @@ export function CityPicker({ value, onChange }) {
   </div>;
 }
 
+// square, centre-cropped profile picture (480px JPEG)
+export function squareJpeg(file, size = 480) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { const w = img.naturalWidth, h = img.naturalHeight, s = Math.min(w, h), c = document.createElement('canvas'); c.width = c.height = Math.min(size, s);
+      c.getContext('2d').drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', 0.86); };
+    img.onerror = () => rej(new Error('decode')); img.src = u;
+  });
+}
+export function PicEditor({ member: m0 }) {
+  const { actions, members } = useStore(); const member = members.find(x => x.id === m0.id) || m0; const toast = useToast(); const [busy, setBusy] = useState(false);
+  async function pick(e) {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    setBusy(true);
+    try { const url = await actions.uploadImage(await squareJpeg(f)); await actions.setPic(member.id, url); toast('Picture updated'); }
+    catch (err) { toast('Could not upload the picture — try again'); }
+    setBusy(false);
+  }
+  return <div className="picedit">
+    <Avatar m={member} size={64} />
+    <label className="btn sm ghost">{busy ? 'Uploading…' : member.pic ? 'Change picture' : 'Add picture'}<input type="file" accept="image/*" hidden onChange={pick} disabled={busy} /></label>
+    {member.pic && !busy && <button className="btn sm link" onClick={() => actions.setPic(member.id, '').then(() => toast('Picture removed'))}>Remove</button>}
+  </div>;
+}
+
 export function MemberForm({ member }) {
   const { actions, isAdmin, user } = useStore(); const { close } = useSheet(); const toast = useToast();
   const m = member || {};
@@ -39,6 +64,7 @@ export function MemberForm({ member }) {
   }
   return <div>
     <h2>{member ? 'Edit ' + first(m.name) : 'Add a family member'}</h2>
+    {member && <><label className="l">Profile picture</label><PicEditor member={m} /></>}
     <label className="l">Name</label><input className="f" value={name} onChange={e => setName(e.target.value)} />
     <label className="l">City</label><CityPicker value={city} onChange={setCity} />
     <label className="l">Birthday (year optional)</label>
@@ -68,7 +94,10 @@ export function EventForm({ event }) {
   async function save() {
     if (!f.title.trim() || !f.start) return toast('Add a title and a start date');
     if (f.end && f.end < f.start) return toast('End date is before the start');
-    try { await actions.saveEvent({ ...f, title: f.title.trim() }); close(); toast('Saved — the family will be notified'); } catch (e) { toast('Could not save — ' + (e.code || 'try again')); }
+    try {
+      const id = await actions.saveEvent({ ...f, title: f.title.trim() }); close(); toast(event ? 'Saved' : 'Saved — the family will be notified');
+      if (!event && (f.type === 'holiday' || f.type === 'visit')) window.dispatchEvent(new CustomEvent('fam:go', { detail: { tab: 'plans', view: 'trip:' + id } }));
+    } catch (e) { toast('Could not save — ' + (e.code || 'try again')); }
   }
   return <div>
     <h2>{event ? (canEdit ? 'Edit plan' : f.title) : 'Add a plan'}</h2>

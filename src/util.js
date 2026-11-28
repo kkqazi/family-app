@@ -119,3 +119,12 @@ export const IDEA_CATS = { gift: '🎁 Gift', trip: '✈️ Trip', reunion: '�
 export const REACTIONS = ['❤️', '😂', '👏', '🤲', '🎉'];
 export const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/* ---------- photos: shrink to 1600px JPEG before upload ---------- */
+export function resize(file) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { const M = 1600, s = Math.min(1, M / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', 0.84); };
+    img.onerror = () => rej(new Error('decode')); img.src = u;
+  });
+}

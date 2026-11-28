@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { Avatar, Card, Empty, useExt, useToast } from '../ui.jsx';
 import { Slot, PrayerCard, MoneyCard } from './blocks.jsx';
+import { PicEditor } from './forms.jsx';
 import { first, flag, ago, callWindows, prefs, savePrefs, baseCurrency, CURRENCIES, IDEA_CATS, tsMs, isStandalone, isIOS, lsGet, lsSet } from '../util.js';
 import { ext, loadNews, convert, loadFx } from '../ext.js';
 
@@ -123,7 +124,7 @@ export function PushCard() {
 }
 
 function Settings({ refresh }) {
-  const { user, me, family, isAdmin, invite, members, actions, accessList } = useStore(); const toast = useToast();
+  const { user, me, family, isAdmin, invite, members, actions, accessList, visits } = useStore(); const toast = useToast();
   const when = a => { const j = a.joinedAt; if (typeof j === 'number') return j; const t = j && j.toDate ? j.toDate() : null; return t ? t.getTime() : 0; };
   const all = [...(accessList || [])].sort((a, b) => when(b) - when(a));
   const stamp = ms => { if (!ms) return 'just now'; const d = new Date(ms), z = n => String(n).padStart(2, '0'); return `${z(d.getDate())}-${z(d.getMonth() + 1)}-${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`; };
@@ -134,6 +135,8 @@ function Settings({ refresh }) {
     <div className="grid two">
       <Card title="👤 You">
         <div className="row"><Avatar m={me} /><div className="grow"><div className="nm">{me ? me.name : '—'}</div><div className="ds">{user.email}</div></div><button className="btn sm ghost" onClick={() => signOut(auth)}>Sign out</button></div>
+        {me && <PicEditor member={me} />}
+        <div className="sm muted" style={{ marginTop: 10 }}>🔒 Family admins can see when you joined and when you open the app.</div>
       </Card>
       <PushCard />
       <Card title="🎛 This device">
@@ -163,6 +166,29 @@ function Settings({ refresh }) {
             <button className="btn sm danger" style={{ marginLeft: 6 }} onClick={async () => { if (window.confirm('Remove ' + (m ? m.name : a.email) + ' from the app?')) await actions.removeAccess(a.id); }}>Remove</button></div>}
         </div>; })}
       </Card>}
+      {isAdmin && <ActivityLog all={all} visits={visits || []} members={members} stamp={stamp} />}
     </div>
   </>;
+}
+
+// Admin only: last time each person opened the app, plus every recent open
+function ActivityLog({ all, visits, members, stamp }) {
+  const [n, setN] = useState(30);
+  const nameOf = (memberId, a) => { const m = members.find(x => x.id === memberId); return m ? m.name : (a && (a.name || a.email)) || 'Someone'; };
+  const ms = t => (typeof t === 'number' ? t : t && t.toDate ? t.toDate().getTime() : 0);
+  const people = all.map(a => ({ a, m: members.find(x => x.id === a.memberId), last: ms(a.lastSeen) || ms((visits.find(v => v.uid === a.id) || {}).at) }))
+    .sort((x, y) => y.last - x.last);
+  const fresh = t => Date.now() - t < 15 * 60000 ? '#2BB673' : Date.now() - t < 86400000 ? '#F2B33D' : '#C9C3B6';
+  return <Card title="📈 Activity log · admins only">
+    <label className="l" style={{ marginTop: 0 }}>Last opened the app</label>
+    <div className="vlog">{people.map(({ a, m, last }) => <div className="row" key={a.id}><Avatar m={m || { name: a.name || a.email }} size={30} />
+      <div className="grow"><div className="nm">{m ? m.name : (a.name || a.email)}</div></div>
+      <div className="sm" style={{ textAlign: 'right' }}>{last ? <><span className="dot" style={{ background: fresh(last) }} />{stamp(last)}</> : <span className="muted">Not since this log started</span>}</div></div>)}</div>
+    <label className="l">Every app open · newest first</label>
+    {visits.length ? <div className="vlog">{visits.slice(0, n).map(v => <div className="row" key={v.id}>
+      <div className="grow"><b>{nameOf(v.memberId, all.find(a => a.id === v.uid))}</b> <span className="muted sm">· {v.device || ''}</span></div>
+      <div className="sm">{stamp(ms(v.at))}</div></div>)}</div> : <Empty>No visits logged yet — they appear from now on.</Empty>}
+    {visits.length > n && <button className="btn ghost block" style={{ marginTop: 8 }} onClick={() => setN(n + 50)}>Show more</button>}
+    <div className="sm muted" style={{ marginTop: 8 }}>Logged when someone opens or returns to the app (at most once every 15 minutes per device). Shows the latest 300.</div>
+  </Card>;
 }

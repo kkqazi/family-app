@@ -28,7 +28,7 @@ async function authed(req, env, needMember = true) {
   const doc = await fsGet(env, token, `families/main/access/${uid}`);
   if (!doc) throw new HttpError(403, 'Join the family first');
   const memberId = val(doc.fields && doc.fields.memberId) || '';
-  memberCache.set(uid, { memberId, at: Date.now() });
+  if (memberId) memberCache.set(uid, { memberId, at: Date.now() });
   return { uid, token, memberId };
 }
 class HttpError extends Error { constructor(s, m) { super(m); this.status = s; } }
@@ -74,9 +74,9 @@ async function allSubs(env) {
   } while (cursor);
   return out;
 }
-async function pushAll(env, msg, exceptMemberId) {
+async function pushAll(env, msg, exceptMemberId, onlyUids) {
   const keys = await vapid(env);
-  const people = (await allSubs(env)).filter(p => p.memberId !== exceptMemberId);
+  const people = (await allSubs(env)).filter(p => p.memberId !== exceptMemberId && (!onlyUids || onlyUids.includes(p.uid)));
   let sent = 0;
   for (const p of people) {
     const keep = [];
@@ -230,7 +230,7 @@ async function api(req, env, ctx, url) {
   // Something new was added: read it from the database (as the caller) and tell everyone else
   if (p === '/api/notify' && m === 'POST') {
     const { c, id } = await req.json();
-    if (!['posts', 'photos', 'events', 'ideas'].includes(c) || !/^[A-Za-z0-9_-]{4,60}$/.test(id || '')) return err(400, 'Bad request');
+    if (!['posts', 'photos', 'events', 'ideas', 'tripItems'].includes(c) || !/^[A-Za-z0-9_-]{4,60}$/.test(id || '')) return err(400, 'Bad request');
     const doc = await fsGet(env, me.token, `families/main/${c}/${id}`);
     if (!doc) return err(404, 'Not found');
     const d = fields(doc);
@@ -240,8 +240,25 @@ async function api(req, env, ctx, url) {
     const msg = c === 'posts' ? { title: `📣 ${who} posted`, body: String(d.text || '').slice(0, 180) }
       : c === 'photos' ? { title: `📸 ${who} added a photo`, body: d.caption || 'New photo in the family album' }
       : c === 'events' ? { title: `📅 New plan: ${d.title}`, body: [dmy(d.start), d.end ? '→ ' + dmy(d.end) : '', d.place || '', '· added by ' + who].join(' ').trim() }
+      : c === 'tripItems' ? await (async () => {
+          const trip = String(fields(await fsGet(env, me.token, `families/main/events/${d.trip}`)).title || 'the trip');
+          return d.kind === 'place' ? { title: `🗺 ${trip}`, body: `${who} added a place: ${d.title}` } : { title: `📝 ${trip}`, body: `${who} added to the board: ${String(d.note || d.title || 'a note').slice(0, 140)}` };
+        })()
       : { title: `💡 New idea from ${who}`, body: String(d.text || '').slice(0, 180) };
     ctx.waitUntil(pushAll(env, { ...msg, url: '/' }, me.memberId));
+    return json({ ok: true });
+  }
+
+  // Someone has just joined and picked their name: tell the admins (once per person)
+  if (p === '/api/joined' && m === 'POST') {
+    if (!me.memberId) return err(400, 'Pick your name first');
+    const mark = 'joined/' + me.uid;
+    if (await env.BUCKET.head(mark)) return json({ ok: true, already: true });
+    await env.BUCKET.put(mark, String(Date.now()));
+    const fam = fields(await fsGet(env, me.token, 'families/main'));
+    const name = String(fields(await fsGet(env, me.token, `families/main/members/${me.memberId}`)).name || 'Someone');
+    const admins = (fam.admins || []).filter(u => u !== me.uid);
+    ctx.waitUntil(pushAll(env, { title: '👋 New in the family app', body: `${name} just joined`, url: '/' }, me.memberId, admins));
     return json({ ok: true });
   }
 

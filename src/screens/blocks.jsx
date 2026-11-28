@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useStore } from '../store.jsx';
 import { Avatar, Card, Empty, useSheet, useToast, useExt } from '../ui.jsx';
 import { EventForm } from './forms.jsx';
+import { isTrip, openTrip } from './Trip.jsx';
 import { dmy, flag, first, myToday, daysBetween, EVENT_TYPES, timeIn, dayShift, relDay, MY_TZ, ago, tsMs, REACTIONS, parts, hhmm, CURRENCIES, prefs } from '../util.js';
 import { prayerFor, ext, convert } from '../ext.js';
 
@@ -11,12 +12,13 @@ export function BirthdayRow({ b }) {
 }
 
 export function EventRow({ e }) {
-  const { members } = useStore(); const { open } = useSheet();
+  const { members, tripItems } = useStore(); const { open } = useSheet();
+  const trip = isTrip(e), n = trip ? tripItems.filter(x => x.trip === e.id && x.kind === 'place').length : 0;
   const t = myToday(), d = daysBetween(t, e.start), on = e.start <= t, ic = (EVENT_TYPES[e.type] || EVENT_TYPES.other)[0];
   const who = (e.who || []).map(id => members.find(m => m.id === id)).filter(Boolean).map(m => first(m.name)).join(', ');
-  return <button className="row btnrow" onClick={() => open(<EventForm event={e} />)}>
+  return <button className="row btnrow" onClick={() => trip ? openTrip(e.id) : open(<EventForm event={e} />)}>
     <span className="av ic">{ic}</span>
-    <div className="grow"><div className="nm">{e.title}</div><div className="ds">{dmy(e.start)}{e.end && e.end !== e.start ? ' → ' + dmy(e.end) : ''}{e.place ? ' · ' + e.place : ''}{who ? ' · ' + who : ''}</div></div>
+    <div className="grow"><div className="nm">{e.title}</div><div className="ds">{dmy(e.start)}{e.end && e.end !== e.start ? ' → ' + dmy(e.end) : ''}{e.place ? ' · ' + e.place : ''}{who ? ' · ' + who : ''}</div>{trip && <div className="ds" style={{ color: 'var(--teal2)', fontWeight: 800 }}>🗺 {n ? n + (n === 1 ? ' place' : ' places') + ' · open planner' : 'Plan places & days'} ›</div>}</div>
     {on ? <span className="pill hot">Now</span> : <span className="pill">{d === 1 ? 'Tomorrow' : d + ' days'}</span>}
   </button>;
 }

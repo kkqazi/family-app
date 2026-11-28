@@ -161,3 +161,38 @@ nav.bn button.on .i{filter:none;opacity:1;transform:translateY(-1px) scale(1.08)
 .pk small{display:block;font-weight:600;color:var(--muted);font-size:12px}
 .pk.on{border-color:var(--teal);background:#EEF7F5}
 .f.code{font-size:24px;font-weight:900;letter-spacing:3px;text-align:center;text-transform:uppercase}
+
+/* ---------- additions: pictures, weather sheet, activity, trips ---------- */
+.av.pic{overflow:hidden;padding:0}.av.pic img{width:100%;height:100%;object-fit:cover;display:block}
+button.tile{text-align:left;font:inherit}
+.picedit{display:flex;align-items:center;gap:14px;margin-top:8px}
+.wxnow{display:flex;align-items:center;gap:14px;margin:6px 0 4px}.wxnow .e{font-size:52px}.wxnow .big{font-size:40px}
+.hours{display:flex;overflow-x:auto;gap:8px;padding:6px 0 4px;scrollbar-width:none}.hours::-webkit-scrollbar{display:none}
+.hours div{flex:0 0 auto;text-align:center;background:#F3F1EC;border-radius:14px;padding:8px 10px;font-size:13px;font-weight:800;min-width:56px}
+.hours div .e{font-size:20px;display:block;margin:2px 0}
+.days7 .tbl td:nth-child(2){font-size:20px}
+.vlog{font-size:14px}.vlog .row{padding:8px 0}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.trip-hero{background:linear-gradient(135deg,#0F5E5A,#1C8D80);color:#fff;border-radius:var(--r);padding:18px;box-shadow:var(--sh);margin-bottom:14px}
+.trip-hero h1{margin:0;font-size:26px;font-weight:900;letter-spacing:-.5px}
+.trip-hero .sm{opacity:.9;font-weight:700}
+.trip-hero .ppl{display:flex;margin-top:10px}.trip-hero .ppl .av{margin-right:-6px}
+.trip-hero .acts{justify-content:flex-start;margin-top:12px}
+.trip-hero .btn.ghost{background:rgba(255,255,255,.16);color:#fff}
+.place{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.place:first-child{border-top:0;padding-top:2px}
+.place .ic{font-size:24px;width:40px;height:40px;border-radius:12px;background:#F3EEE3;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.place .nm{font-weight:900}.place .ds{font-size:13px;color:var(--muted);margin-top:2px;white-space:pre-wrap;word-break:break-word}
+.place .tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.place.done .nm{text-decoration:line-through;opacity:.6}
+.dayh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.dayh b{font-size:16px}
+.board{columns:2;column-gap:10px}
+@media(min-width:700px){.board{columns:3}}
+.note{break-inside:avoid;border-radius:18px;padding:12px;margin-bottom:10px;box-shadow:0 2px 8px rgba(30,42,50,.08);display:block;width:100%}
+.note .tx{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.4;font-weight:600}
+.note img{width:100%;border-radius:12px;display:block;margin-bottom:8px}
+.note .by{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:rgba(30,42,50,.65);font-weight:700}
+.note .by .x{margin-left:auto}
+.swatches{display:flex;gap:8px}.swatches button{width:30px;height:30px;border-radius:50%;border:2px solid transparent}.swatches button.on{border-color:var(--ink)}
+.ch .btn{white-space:nowrap;flex:0 0 auto}

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, arrayUnion, arrayRemove, serverTimestamp } from 'firebase/firestore';
+import { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, arrayUnion, arrayRemove, serverTimestamp, query, orderBy, limit } from 'firebase/firestore';
 import { auth, db, FAMILY } from './fb.js';
 import { api, apiJSON } from './api.js';
 import { uid, COLORS } from './util.js';
@@ -19,7 +19,7 @@ export function StoreProvider({ children }) {
   const [famExists, setFamExists] = useState(undefined);
   const [family, setFamily] = useState(null);
   const [invite, setInvite] = useState(null);
-  const [data, setData] = useState({ members: [], events: [], ideas: [], posts: [], photos: [], accessList: [] });
+  const [data, setData] = useState({ members: [], events: [], ideas: [], posts: [], photos: [], tripItems: [], accessList: [], visits: [] });
 
   useEffect(() => onAuthStateChanged(auth, u => { setUser(u || null); if (!u) { setAccess(undefined); setFamExists(undefined); } }), []);
 
@@ -36,7 +36,7 @@ export function StoreProvider({ children }) {
     if (!user || !access) return;
     const offs = [onSnapshot(famRef(), s => setFamily(s.exists() ? s.data() : null))];
     offs.push(onSnapshot(item('private', 'invite'), s => setInvite(s.exists() ? s.data().code : null), () => setInvite(null)));
-    ['members', 'events', 'ideas', 'posts', 'photos'].forEach(name => {
+    ['members', 'events', 'ideas', 'posts', 'photos', 'tripItems'].forEach(name => {
       offs.push(onSnapshot(col(name), snap => {
         const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         setData(prev => ({ ...prev, [name]: list }));
@@ -48,8 +48,10 @@ export function StoreProvider({ children }) {
   // join log: only admins can read everyone's access record (with join date/time)
   const amAdmin = !!(user && family && (family.admins || []).includes(user.uid));
   useEffect(() => {
-    if (!user || !access || !amAdmin) { setData(prev => ({ ...prev, accessList: [] })); return; }
-    return onSnapshot(col('access'), snap => setData(prev => ({ ...prev, accessList: snap.docs.map(d => ({ id: d.id, ...d.data() })) })), () => {});
+    if (!user || !access || !amAdmin) { setData(prev => ({ ...prev, accessList: [], visits: [] })); return; }
+    const a = onSnapshot(col('access'), snap => setData(prev => ({ ...prev, accessList: snap.docs.map(d => ({ id: d.id, ...d.data() })) })), () => {});
+    const v = onSnapshot(query(col('visits'), orderBy('at', 'desc'), limit(300)), snap => setData(prev => ({ ...prev, visits: snap.docs.map(d => ({ id: d.id, ...d.data() })) })), () => {});
+    return () => { a(); v(); };
   }, [user, access && access.id, amAdmin]);
 
   const me = useMemo(() => access && data.members.find(m => m.id === access.memberId) || null, [access, data.members]);
@@ -80,11 +82,13 @@ export function StoreProvider({ children }) {
       const u = auth.currentUser;
       await updateDoc(item('members', memberId), { uid: u.uid });
       await updateDoc(item('access', u.uid), { memberId });
+      apiJSON('/api/joined', {}).catch(() => {});
     },
     async createSelf(d) {
       const u = auth.currentUser, id = uid();
       await setDoc(item('members', id), { ...d, color: COLORS[Math.floor(Math.random() * COLORS.length)], uid: u.uid, createdAt: serverTimestamp(), createdBy: u.uid });
       await updateDoc(item('access', u.uid), { memberId: id });
+      apiJSON('/api/joined', {}).catch(() => {});
     },
     /* ---- people ---- */
     async saveMember(d) {
@@ -100,6 +104,7 @@ export function StoreProvider({ children }) {
       const d = { type: e.type, title: e.title, start: e.start, end: e.end || '', place: e.place || '', who: e.who || [], notes: e.notes || '' };
       if (e.id) await updateDoc(item('events', id), d);
       else { await setDoc(item('events', id), { ...d, by, createdAt: serverTimestamp() }); announce('events', id); }
+      return id;
     },
     deleteEvent: id => deleteDoc(item('events', id)),
     /* ---- wall ---- */
@@ -132,6 +137,25 @@ export function StoreProvider({ children }) {
     },
     setAdmin: (uidX, on) => updateDoc(famRef(), { admins: on ? arrayUnion(uidX) : arrayRemove(uidX) }),
     removeAccess: uidX => deleteDoc(item('access', uidX)),
+    /* ---- activity: each app open is logged (admins can see it) ---- */
+    async logVisit(device) {
+      const u = auth.currentUser; if (!u || !by) return;
+      const id = uid();
+      await setDoc(item('visits', id), { uid: u.uid, memberId: by, device, at: serverTimestamp() });
+      await updateDoc(item('access', u.uid), { lastSeen: serverTimestamp() }).catch(() => {});
+    },
+    /* ---- pictures ---- */
+    async uploadImage(blob) { const r = await api('/api/photos', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob }); return r.url; },
+    setPic: (memberId, url) => updateDoc(item('members', memberId), { pic: url }),
+    /* ---- trip planner: places, notes and the day-by-day plan for a holiday ---- */
+    async addTripItem(d) {
+      const id = uid();
+      await setDoc(item('tripItems', id), { trip: d.trip, kind: d.kind, title: d.title || '', note: d.note || '', link: d.link || '', cat: d.cat || '', day: d.day || '', time: d.time || '', pic: d.pic || '', color: d.color || '', votes: [by], done: false, by, createdAt: serverTimestamp() });
+      announce('tripItems', id);
+    },
+    updateTripItem: (id, d) => updateDoc(item('tripItems', id), d),
+    deleteTripItem: id => deleteDoc(item('tripItems', id)),
+    voteTripItem(t) { const has = (t.votes || []).includes(by); return updateDoc(item('tripItems', t.id), { votes: has ? arrayRemove(by) : arrayUnion(by) }); },
     /* ---- notifications ---- */
     subscribePush: sub => apiJSON('/api/push/subscribe', { sub }),
     testPush: () => apiJSON('/api/push/test', {})

@@ -8,9 +8,13 @@ export const doc = (d, ...p) => ({ path: p.join('/'), id: p[p.length - 1] });
 export const collection = (d, ...p) => ({ path: p.join('/'), coll: true });
 const snapDoc = path => ({ id: path.split('/').pop(), exists: () => !!db[path], data: () => db[path] && JSON.parse(JSON.stringify(db[path])) });
 export async function getDoc(r) { return snapDoc(r.path); }
+export const orderBy = (f, dir) => ({ ob: [f, dir] }); export const limit = n => ({ lim: n });
+export const query = (r, ...q) => ({ ...r, q });
 export function onSnapshot(r, next) {
   const run = () => {
-    if (r.coll) { const pre = r.path + '/'; const docs = Object.keys(db).filter(k => k.startsWith(pre) && !k.slice(pre.length).includes('/')).map(snapDoc); next({ docs }); }
+    if (r.coll) { const pre = r.path + '/'; let docs = Object.keys(db).filter(k => k.startsWith(pre) && !k.slice(pre.length).includes('/')).map(snapDoc);
+      (r.q || []).forEach(x => { if (x.ob) { const [f, d] = x.ob; docs.sort((a, b) => ((a.data()[f] || 0) - (b.data()[f] || 0)) * (d === 'desc' ? -1 : 1)); } if (x.lim) docs = docs.slice(0, x.lim); });
+      next({ docs }); }
     else next(snapDoc(r.path));
   };
   subs.add(run); setTimeout(run, 0); return () => subs.delete(run);

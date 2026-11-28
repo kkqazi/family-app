@@ -1,0 +1,208 @@
+import React, { useState } from 'react';
+import { useStore } from '../store.jsx';
+import { Avatar, Card, Empty, useSheet, useToast } from '../ui.jsx';
+import { EventForm } from './forms.jsx';
+import { resize, dmy, first, myToday, daysBetween, parseISO, isoOf, DAYS, ago, tsMs, EVENT_TYPES } from '../util.js';
+
+/* Shared trip planner for a holiday or visit:
+ *  Places  – everyone suggests places (with a Google Maps link) and votes
+ *  Plan    – drop places onto days; one tap opens the day's route in Google Maps
+ *  Board   – a whiteboard of sticky notes, links and photos */
+
+export const PLACE_CATS = { sight: ['🏛', 'Sights'], food: ['🍽', 'Food'], outdoor: ['🌳', 'Outdoors'], kids: ['🧒', 'Kids'], shop: ['🛍', 'Shopping'], mosque: ['🕌', 'Mosque'], stay: ['🏨', 'Stay'], travel: ['✈️', 'Travel'], other: ['📍', 'Other'] };
+const NOTE_COLORS = ['#FFF3B0', '#D8F1E4', '#DCEBFF', '#FDE2E4', '#EDE3FF', '#FFE6C9'];
+const MAX_DAYS = 31;
+
+export const isTrip = e => e && (e.type === 'holiday' || e.type === 'visit');
+export const openTrip = id => window.dispatchEvent(new CustomEvent('fam:go', { detail: { tab: 'plans', view: 'trip:' + id } }));
+
+function tripDays(e) {
+  const out = []; if (!e || !e.start) return out;
+  const end = e.end && e.end >= e.start ? e.end : e.start;
+  for (let d = parseISO(e.start), i = 0; isoOf(d) <= end && i < MAX_DAYS; d.setDate(d.getDate() + 1), i++) out.push(isoOf(d));
+  return out;
+}
+const dayLabel = (iso, days) => { const i = days.indexOf(iso); return (i >= 0 ? 'Day ' + (i + 1) + ' · ' : '') + DAYS[parseISO(iso).getDay()].slice(0, 3) + ' ' + dmy(iso); };
+const isUrl = s => /^https?:\/\/\S+$/i.test(String(s || '').trim());
+const mapsSearch = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+export function placeMap(t, trip) { return isUrl(t.link) && /google\.[^/]+\/maps|goo\.gl\/maps|maps\.app\.goo\.gl/.test(t.link) ? t.link : mapsSearch(t.title + (trip && trip.place ? ', ' + trip.place : '')); }
+// Google Maps directions link: first stop → last stop, the rest as waypoints (Google allows up to 9 in a link; fewer on some phones)
+function dayRoute(list, trip) {
+  const q = t => t.title + (trip.place ? ', ' + trip.place : '');
+  const stops = list.map(q); if (stops.length < 2) return null;
+  const mid = stops.slice(1, -1).slice(0, 9);
+  return 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(stops[0]) + '&destination=' + encodeURIComponent(stops[stops.length - 1]) + (mid.length ? '&waypoints=' + encodeURIComponent(mid.join('|')) : '');
+}
+function Linkify({ text }) {
+  const bits = String(text || '').split(/(https?:\/\/[^\s]+)/g);
+  return bits.map((b, i) => /^https?:\/\//.test(b) ? <a key={i} href={b} target="_blank" rel="noopener">{b.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40)}{b.length > 48 ? '…' : ''}</a> : <React.Fragment key={i}>{b}</React.Fragment>);
+}
+
+export default function TripPage({ id, back }) {
+  const { events, tripItems, members } = useStore(); const { open } = useSheet();
+  const [tab, setTab] = useState('places');
+  const trip = events.find(e => e.id === id);
+  if (!trip) return <>{back}<Card><Empty>This plan isn’t here any more — it may have been deleted.</Empty></Card></>;
+  const items = tripItems.filter(t => t.trip === id);
+  const places = items.filter(t => t.kind === 'place'), notes = items.filter(t => t.kind === 'note');
+  const days = tripDays(trip), t0 = myToday(), dd = daysBetween(t0, trip.start);
+  const going = (trip.who || []).map(w => members.find(m => m.id === w)).filter(Boolean);
+  const ic = (EVENT_TYPES[trip.type] || EVENT_TYPES.other)[0];
+  return <>
+    {back}
+    <div className="trip-hero">
+      <h1>{ic} {trip.title}</h1>
+      <div className="sm">{dmy(trip.start)}{trip.end && trip.end !== trip.start ? ' → ' + dmy(trip.end) : ''}{trip.place ? ' · ' + trip.place : ''}</div>
+      <div className="sm" style={{ marginTop: 4 }}>{dd > 1 ? dd + ' days to go' : dd === 1 ? 'Tomorrow!' : (trip.end || trip.start) >= t0 ? 'Happening now 🎉' : 'Finished'} · {days.length} {days.length === 1 ? 'day' : 'days'}</div>
+      {going.length > 0 && <div className="ppl">{going.map(m => <Avatar key={m.id} m={m} size={30} ring />)}</div>}
+      <div className="acts">
+        <button className="btn sm ghost" onClick={() => open(<EventForm event={trip} />)}>Edit details</button>
+        <a className="btn sm ghost" href={mapsSearch(trip.place || trip.title)} target="_blank" rel="noopener">📍 Map</a>
+      </div>
+    </div>
+    <div className="seg">
+      <button className={tab === 'places' ? 'on' : ''} onClick={() => setTab('places')}>Places {places.length ? '· ' + places.length : ''}</button>
+      <button className={tab === 'plan' ? 'on' : ''} onClick={() => setTab('plan')}>Day plan</button>
+      <button className={tab === 'board' ? 'on' : ''} onClick={() => setTab('board')}>Board {notes.length ? '· ' + notes.length : ''}</button>
+    </div>
+    {tab === 'places' && <Places trip={trip} places={places} days={days} />}
+    {tab === 'plan' && <DayPlan trip={trip} places={places} days={days} />}
+    {tab === 'board' && <Board trip={trip} notes={notes} />}
+  </>;
+}
+
+/* ---------------- places ---------------- */
+function Places({ trip, places, days }) {
+  const { open } = useSheet(); const [cat, setCat] = useState('');
+  const list = places.filter(p => !cat || p.cat === cat).sort((a, b) => (b.votes || []).length - (a.votes || []).length || tsMs(a.createdAt) - tsMs(b.createdAt));
+  const used = Object.keys(PLACE_CATS).filter(k => places.some(p => p.cat === k));
+  return <Card title="Places to go" action="+ Add place" onAction={() => open(<PlaceForm trip={trip} days={days} />)}>
+    {used.length > 1 && <div className="chips" style={{ marginBottom: 10 }}><button className={'chip' + (!cat ? ' on' : '')} onClick={() => setCat('')}>All</button>{used.map(k => <button key={k} className={'chip' + (cat === k ? ' on' : '')} onClick={() => setCat(k)}>{PLACE_CATS[k][0]} {PLACE_CATS[k][1]}</button>)}</div>}
+    {list.map(p => <PlaceRow key={p.id} p={p} trip={trip} days={days} />)}
+    {!list.length && <Empty>No places yet. Add somewhere you’d like to go — a sight, a restaurant, a park for the kids — and everyone can ❤️ vote.</Empty>}
+  </Card>;
+}
+
+function PlaceRow({ p, trip, days, compact }) {
+  const { members, me, isAdmin, actions } = useStore(); const { open } = useSheet(); const toast = useToast();
+  const a = members.find(m => m.id === p.by), c = PLACE_CATS[p.cat] || PLACE_CATS.other, v = p.votes || [], mine = me && v.includes(me.id);
+  return <div className={'place' + (p.done ? ' done' : '')}>
+    <span className="ic">{c[0]}</span>
+    <div className="grow">
+      <div className="nm">{p.title}</div>
+      <div className="ds">{p.time ? '🕘 ' + p.time + ' · ' : ''}{!compact && p.day ? dmy(p.day).slice(0, 5) + ' · ' : ''}{a ? 'by ' + first(a.name) : ''}{p.note ? '\n' : ''}<Linkify text={p.note} /></div>
+      <div className="tools">
+        <button className={'re' + (mine ? ' on' : '')} onClick={() => actions.voteTripItem(p).catch(() => toast('Could not vote — check connection'))}>❤️ {v.length}</button>
+        <a className="re" href={placeMap(p, trip)} target="_blank" rel="noopener" style={{ textDecoration: 'none', color: 'inherit' }}>🗺 Map</a>
+        {isUrl(p.link) && placeMap(p, trip) !== p.link && <a className="re" href={p.link} target="_blank" rel="noopener" style={{ textDecoration: 'none', color: 'inherit' }}>🔗 Link</a>}
+        <button className="re" onClick={() => open(<PlaceForm trip={trip} days={days} item={p} />)}>{p.day ? '📅 Change day' : '📅 Add to a day'}</button>
+        {compact && <button className="re" onClick={() => actions.updateTripItem(p.id, { done: !p.done })}>{p.done ? '↩︎ Undo' : '✅ Done'}</button>}
+      </div>
+    </div>
+  </div>;
+}
+
+function PlaceForm({ trip, days, item }) {
+  const { actions, me, isAdmin } = useStore(); const { close } = useSheet(); const toast = useToast();
+  const own = !item || isAdmin || (me && item.by === me.id);
+  const [f, setF] = useState(item ? { ...item } : { title: '', cat: 'sight', note: '', link: '', day: '', time: '' });
+  const [busy, setBusy] = useState(false); const [conf, setConf] = useState(false);
+  const set = (k, v) => setF(x => ({ ...x, [k]: v }));
+  async function save() {
+    if (!f.title.trim()) return toast('Add the name of the place');
+    if (f.link && !isUrl(f.link)) return toast('The link should start with https://');
+    setBusy(true);
+    try {
+      if (!item) await actions.addTripItem({ trip: trip.id, kind: 'place', title: f.title.trim(), cat: f.cat, note: f.note.trim(), link: f.link.trim(), day: f.day, time: f.time });
+      else if (own) await actions.updateTripItem(item.id, { title: f.title.trim(), cat: f.cat, note: f.note.trim(), link: f.link.trim(), day: f.day, time: f.time });
+      else await actions.updateTripItem(item.id, { day: f.day, time: f.time });
+      close(); toast(item ? 'Saved' : 'Added — the family will see it');
+    } catch (e) { toast('Could not save — ' + (e.code || 'try again')); setBusy(false); }
+  }
+  return <div>
+    <h2>{item ? (own ? 'Edit place' : item.title) : 'Add a place'}</h2>
+    <fieldset disabled={!own} style={{ border: 0, padding: 0, margin: 0 }}>
+      <label className="l">Place</label><input className="f" value={f.title} onChange={e => set('title', e.target.value)} placeholder="e.g. CN Tower, Niagara Falls, Paramount Fine Foods" />
+      <label className="l">Type</label>
+      <div className="chips">{Object.entries(PLACE_CATS).map(([k, c]) => <button type="button" key={k} className={'chip' + (f.cat === k ? ' on' : '')} onClick={() => set('cat', k)}>{c[0]} {c[1]}</button>)}</div>
+      <label className="l">Notes (optional)</label><textarea value={f.note} onChange={e => set('note', e.target.value)} maxLength={500} placeholder="Opening times, tickets, why it’s good…" style={{ minHeight: 70 }} />
+      <label className="l">Link (optional) — Google Maps, website or booking</label><input className="f" value={f.link} onChange={e => set('link', e.target.value)} placeholder="https://maps.app.goo.gl/…" inputMode="url" />
+    </fieldset>
+    <div className="pair">
+      <div><label className="l">Day</label><select className="f" value={f.day} onChange={e => set('day', e.target.value)}><option value="">Not decided</option>{days.map(d => <option key={d} value={d}>{dayLabel(d, days)}</option>)}</select></div>
+      <div><label className="l">Time (optional)</label><input className="f" type="time" value={f.time} onChange={e => set('time', e.target.value)} /></div>
+    </div>
+    {!own && <div className="sm muted" style={{ marginTop: 8 }}>Anyone can choose the day and time; only the person who added it or an admin can change the rest.</div>}
+    <div className="acts">
+      {item && own && <><button className="btn danger" onClick={async () => { if (!conf) return setConf(true); await actions.deleteTripItem(item.id); close(); }}>{conf ? 'Tap again to delete' : 'Delete'}</button><span className="sp" /></>}
+      <button className="btn ghost" onClick={close}>Cancel</button>
+      <button className="btn" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+    </div>
+  </div>;
+}
+
+/* ---------------- day-by-day plan ---------------- */
+function DayPlan({ trip, places, days }) {
+  const { open } = useSheet();
+  const byTime = (a, b) => (a.time || '99') < (b.time || '99') ? -1 : (a.time || '99') > (b.time || '99') ? 1 : tsMs(a.createdAt) - tsMs(b.createdAt);
+  const loose = places.filter(p => !p.day || !days.includes(p.day));
+  return <>
+    {days.map(d => {
+      const list = places.filter(p => p.day === d).sort(byTime), route = dayRoute(list, trip);
+      return <Card key={d} style={{ marginBottom: 12 }}>
+        <div className="dayh"><b>{dayLabel(d, days)}</b>{route && <a className="btn sm ghost" href={route} target="_blank" rel="noopener">🧭 Route</a>}</div>
+        {list.map(p => <PlaceRow key={p.id} p={p} trip={trip} days={days} compact />)}
+        {!list.length && <div className="sm muted">Nothing planned yet{loose.length ? ' — pick from the ideas below' : ''}.</div>}
+      </Card>;
+    })}
+    {days.length >= MAX_DAYS && <div className="sm muted" style={{ marginBottom: 12 }}>Showing the first {MAX_DAYS} days.</div>}
+    <Card title={'Not on a day yet' + (loose.length ? ' · ' + loose.length : '')} action="+ Add place" onAction={() => open(<PlaceForm trip={trip} days={days} />)}>
+      {loose.sort((a, b) => (b.votes || []).length - (a.votes || []).length).map(p => <PlaceRow key={p.id} p={p} trip={trip} days={days} />)}
+      {!loose.length && <Empty>Every place has a day 👍</Empty>}
+    </Card>
+  </>;
+}
+
+/* ---------------- whiteboard ---------------- */
+function Board({ trip, notes }) {
+  const { open } = useSheet();
+  const list = notes.slice().sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt));
+  return <>
+    <div className="ch"><div className="muted sm">Ideas, links, packing lists, flight details, photos — anyone can add.</div><button className="btn sm" onClick={() => open(<NoteForm trip={trip} />)}>+ Add note</button></div>
+    {list.length ? <div className="board">{list.map(n => <Note key={n.id} n={n} />)}</div> : <Card><Empty>The board is empty. Add the first idea 📝</Empty></Card>}
+  </>;
+}
+function Note({ n }) {
+  const { members, me, isAdmin, actions } = useStore(); const [conf, setConf] = useState(false);
+  const a = members.find(m => m.id === n.by), can = isAdmin || (me && n.by === me.id);
+  return <div className="note" style={{ background: n.color || NOTE_COLORS[0] }}>
+    {n.pic && <a href={n.pic} target="_blank" rel="noopener"><img src={n.pic} alt="" loading="lazy" /></a>}
+    {n.title && <div style={{ fontWeight: 900, marginBottom: 4 }}>{n.title}</div>}
+    <div className="tx"><Linkify text={n.note} /></div>
+    <div className="by"><Avatar m={a} size={20} />{a ? first(a.name) : ''} · {ago(tsMs(n.createdAt) || Date.now())}
+      {can && <button className="x" onClick={async () => { if (!conf) return setConf(true); await actions.deleteTripItem(n.id); }}>{conf ? 'Delete?' : '✕'}</button>}</div>
+  </div>;
+}
+function NoteForm({ trip }) {
+  const { actions } = useStore(); const { close } = useSheet(); const toast = useToast();
+  const [text, setText] = useState(''); const [color, setColor] = useState(NOTE_COLORS[Math.floor(Math.random() * NOTE_COLORS.length)]);
+  const [file, setFile] = useState(null); const [busy, setBusy] = useState(false);
+  async function save() {
+    if (!text.trim() && !file) return toast('Write something or add a photo');
+    setBusy(true);
+    try {
+      const pic = file ? await actions.uploadImage(await resize(file)) : '';
+      await actions.addTripItem({ trip: trip.id, kind: 'note', note: text.trim(), color, pic });
+      close(); toast('Added to the board');
+    } catch (e) { toast('Could not add — ' + (e.code || 'try again')); setBusy(false); }
+  }
+  return <div>
+    <h2>Add to the board</h2>
+    <textarea value={text} onChange={e => setText(e.target.value)} maxLength={1000} placeholder="An idea, a link, flight times, what to pack…" style={{ background: color }} />
+    <label className="l">Colour</label>
+    <div className="swatches">{NOTE_COLORS.map(c => <button type="button" key={c} className={color === c ? 'on' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label="colour" />)}</div>
+    <label className="l">Photo (optional)</label>
+    <label className="btn sm ghost">{file ? '✓ ' + file.name.slice(0, 24) : 'Choose a photo'}<input type="file" accept="image/*" hidden onChange={e => setFile(e.target.files && e.target.files[0])} /></label>
+    <div className="acts"><button className="btn ghost" onClick={close}>Cancel</button><button className="btn" onClick={save} disabled={busy}>{busy ? 'Adding…' : 'Add'}</button></div>
+  </div>;
+}

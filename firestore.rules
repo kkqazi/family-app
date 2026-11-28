@@ -8,7 +8,7 @@ service cloud.firestore {
     function isAdmin() { return signedIn() && exists(famPath()) && request.auth.uid in get(famPath()).data.admins; }
     function myMember() { return get(accPath(request.auth.uid)).data.memberId; }
     function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
-    function content(c) { return c in ['events', 'ideas', 'posts', 'photos']; }
+    function content(c) { return c in ['events', 'ideas', 'posts', 'photos', 'tripItems']; }
 
     // Family record: name + admin list. Readable by anyone signed in (so the app knows it exists); code is NOT here.
     match /families/main {
@@ -33,7 +33,7 @@ service cloud.firestore {
         && request.resource.data.role == 'member'
         && (request.auth.uid in get(famPath()).data.admins
             || request.resource.data.code == get(/databases/$(db)/documents/families/main/private/invite).data.code);
-      allow update: if (signedIn() && uid == request.auth.uid && onlyChanges(['memberId', 'tokens', 'name', 'email'])) || isAdmin();
+      allow update: if (signedIn() && uid == request.auth.uid && onlyChanges(['memberId', 'tokens', 'name', 'email', 'lastSeen'])) || isAdmin();
       allow delete: if isAdmin() || (signedIn() && uid == request.auth.uid);
     }
 
@@ -42,18 +42,26 @@ service cloud.firestore {
       allow read: if isIn();
       allow create: if isIn();
       allow update: if isAdmin()
-        || (isIn() && resource.data.uid == request.auth.uid && onlyChanges(['name', 'city', 'country', 'cc', 'lat', 'lon', 'tz', 'birthday', 'relation', 'phone']))
+        || (isIn() && resource.data.uid == request.auth.uid && onlyChanges(['name', 'city', 'country', 'cc', 'lat', 'lon', 'tz', 'birthday', 'relation', 'phone', 'pic']))
         || (isIn() && resource.data.uid == '' && request.resource.data.uid == request.auth.uid && onlyChanges(['uid']));
       allow delete: if isAdmin();
     }
 
-    // Posts, photos, plans, ideas. Everyone adds; authors and admins edit/delete; anyone can react or vote.
+    // Posts, photos, plans, ideas, trip places/notes. Everyone adds; authors and admins edit/delete; anyone can react or vote.
     match /families/main/{c}/{id} {
       allow read: if content(c) && isIn();
       allow create: if content(c) && isIn() && request.resource.data.by == myMember();
       allow update: if content(c) && isIn() && (isAdmin() || resource.data.by == myMember()
-        || (c == 'posts' && onlyChanges(['reactions'])) || (c == 'ideas' && onlyChanges(['votes'])));
+        || (c == 'posts' && onlyChanges(['reactions'])) || (c == 'ideas' && onlyChanges(['votes']))
+        || (c == 'tripItems' && onlyChanges(['votes', 'day', 'time', 'done'])));
       allow delete: if content(c) && isIn() && (isAdmin() || resource.data.by == myMember());
+    }
+
+    // Activity log: each person writes their own "opened the app" entries; only admins can read them
+    match /families/main/visits/{id} {
+      allow create: if isIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.memberId == myMember() && request.resource.data.at == request.time;
+      allow read, delete: if isAdmin();
     }
 
     // News cache — written only by the server

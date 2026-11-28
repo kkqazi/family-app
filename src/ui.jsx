@@ -3,7 +3,9 @@ import { initials, flag, timeIn, dayShift, parts, temp } from './util.js';
 import { onExt, wxFor, wxIcon } from './ext.js';
 
 export function Avatar({ m, size = 40, ring }) {
-  return <span className="av" style={{ background: (m && m.color) || '#9AA5AD', width: size, height: size, fontSize: Math.round(size * 0.36), boxShadow: ring ? '0 0 0 2px rgba(255,255,255,.85)' : undefined }}>{initials(m && m.name)}</span>;
+  const st = { background: (m && m.color) || '#9AA5AD', width: size, height: size, fontSize: Math.round(size * 0.36), boxShadow: ring ? '0 0 0 2px rgba(255,255,255,.85)' : undefined };
+  if (m && m.pic) return <span className="av pic" style={st}><img src={m.pic} alt="" loading="lazy" /></span>;
+  return <span className="av" style={st}>{initials(m && m.name)}</span>;
 }
 
 /* re-render every n ms (clocks) */
@@ -52,7 +54,7 @@ export function Card({ title, action, onAction, children, className = '', style 
 export const Empty = ({ children }) => <div className="empty">{children}</div>;
 
 /* ---------- world strip ---------- */
-export function WorldStrip({ places }) {
+export function WorldStrip({ places, onOpen }) {
   useTick(20000); useExt();
   return (
     <div className="strip">
@@ -61,13 +63,13 @@ export function WorldStrip({ places }) {
         const cls = h >= 7 && h < 17 ? 'day' : (h >= 17 && h < 20) || (h >= 5 && h < 7) ? 'dusk' : 'night';
         const w = wxFor(p), asleep = h < 7 || h >= 23, sh = dayShift(p.tz);
         return (
-          <div key={p.key} className={'tile ' + cls}>
+          <button key={p.key} className={'tile ' + cls} onClick={() => onOpen && onOpen(p)} aria-label={'Weather and time in ' + p.city}>
             {asleep && <span className="zz">😴</span>}
             <div className="c">{flag(p)} {p.city}</div>
             <div className="t">{timeIn(p.tz)}{sh && <small>{sh}</small>}</div>
             <div className="w">{w ? wxIcon(w.code, w.day) + ' ' + temp(w.t) : '…'}</div>
             <div className="ppl">{p.members.slice(0, 6).map(m => <Avatar key={m.id} m={m} size={22} ring />)}</div>
-          </div>
+          </button>
         );
       })}
     </div>

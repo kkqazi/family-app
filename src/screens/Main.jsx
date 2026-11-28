@@ -3,7 +3,8 @@ import { useStore } from '../store.jsx';
 import { Avatar, Card, Empty, useSheet, useToast, useTick } from '../ui.jsx';
 import { MemberForm, EventForm } from './forms.jsx';
 import { BirthdayRow, EventRow, Slot, Post, PrayerCard, MoneyCard } from './blocks.jsx';
-import { greeting, first, nextBirthday, myToday, callWindows, flag, timeIn, temp, tsMs, prefs, baseCurrency, ago, dmy, isStandalone, isIOS } from '../util.js';
+import TripPage from './Trip.jsx';
+import { resize, greeting, first, nextBirthday, myToday, callWindows, flag, timeIn, temp, tsMs, prefs, baseCurrency, ago, dmy, isStandalone, isIOS } from '../util.js';
 import { wxFor, wxIcon } from '../ext.js';
 
 /* ================= HOME ================= */
@@ -78,6 +79,7 @@ export function Family({ places }) {
 /* ================= PLANS ================= */
 export function Plans({ view, setView }) {
   const { members, events } = useStore(); const { open } = useSheet();
+  if (view && view.startsWith('trip:')) return <TripPage id={view.slice(5)} back={<button className="back" onClick={() => setView('events')}>‹ Plans</button>} />;
   const t = myToday();
   const up = events.filter(e => (e.end || e.start) >= t).sort((a, b) => a.start < b.start ? -1 : 1);
   const past = events.filter(e => (e.end || e.start) < t).sort((a, b) => a.start < b.start ? 1 : -1).slice(0, 6);
@@ -90,20 +92,13 @@ export function Plans({ view, setView }) {
       <Card>{bds.map(b => <BirthdayRow key={b.m.id} b={b} />)}{!bds.length && <Empty>No birthdays yet</Empty>}</Card>
       {miss.length > 0 && <Card title="Missing birthdays" style={{ marginTop: 14 }}>{miss.map(m => <div className="row" key={m.id}><Avatar m={m} /><div className="grow nm">{m.name}</div><button className="btn sm ghost" onClick={() => open(<MemberForm member={m} />)}>Add</button></div>)}</Card>}
     </> : <>
-      <Card>{up.map(e => <EventRow key={e.id} e={e} />)}{!up.length && <Empty>Nothing planned yet. Add a holiday, a visit, a wedding or Eid plans.</Empty>}</Card>
+      <Card>{up.map(e => <EventRow key={e.id} e={e} />)}{!up.length && <Empty>Nothing planned yet. Add a holiday, a visit, a wedding or Eid plans. Holidays and visits get their own planner for places, a day-by-day plan and an ideas board.</Empty>}</Card>
       {past.length > 0 && <Card title="Recent" style={{ marginTop: 14, opacity: .8 }}>{past.map(e => <EventRow key={e.id} e={e} />)}</Card>}
     </>}
   </>;
 }
 
 /* ================= PHOTOS ================= */
-function resize(file) {
-  return new Promise((res, rej) => {
-    const u = URL.createObjectURL(file), img = new Image();
-    img.onload = () => { const M = 1600, s = Math.min(1, M / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', 0.84); };
-    img.onerror = () => rej(new Error('decode')); img.src = u;
-  });
-}
 export function Photos() {
   const { photos, actions, members, me, isAdmin } = useStore(); const { open, close } = useSheet(); const toast = useToast();
   const [busy, setBusy] = useState('');
