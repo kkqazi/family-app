@@ -1,0 +1,75 @@
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { initials, flag, timeIn, dayShift, parts, temp } from './util.js';
+import { onExt, wxFor, wxIcon } from './ext.js';
+
+export function Avatar({ m, size = 40, ring }) {
+  return <span className="av" style={{ background: (m && m.color) || '#9AA5AD', width: size, height: size, fontSize: Math.round(size * 0.36), boxShadow: ring ? '0 0 0 2px rgba(255,255,255,.85)' : undefined }}>{initials(m && m.name)}</span>;
+}
+
+/* re-render every n ms (clocks) */
+export function useTick(ms = 20000) {
+  const [, set] = useState(0);
+  useEffect(() => { const t = setInterval(() => set(x => x + 1), ms); return () => clearInterval(t); }, [ms]);
+}
+/* re-render when weather / prayer / currency / news arrive */
+export function useExt() {
+  const [, set] = useState(0);
+  useEffect(() => onExt(() => set(x => x + 1)), []);
+}
+
+/* ---------- bottom sheet ---------- */
+const SheetCtx = createContext(null);
+export const useSheet = () => useContext(SheetCtx);
+const ToastCtx = createContext(null);
+export const useToast = () => useContext(ToastCtx);
+
+export function Overlays({ children }) {
+  const [sheet, setSheet] = useState(null);
+  const [toast, setToast] = useState('');
+  const open = useCallback(node => setSheet(node), []);
+  const close = useCallback(() => setSheet(null), []);
+  const show = useCallback(msg => { setToast(msg); clearTimeout(show.t); show.t = setTimeout(() => setToast(''), 2800); }, []);
+  useEffect(() => { document.body.style.overflow = sheet ? 'hidden' : ''; }, [sheet]);
+  return (
+    <SheetCtx.Provider value={{ open, close }}>
+      <ToastCtx.Provider value={show}>
+        {children}
+        {sheet && <div className="ov" onClick={e => { if (e.target === e.currentTarget) close(); }}><div className="sheet"><div className="grab" />{sheet}</div></div>}
+        {toast && <div className="toast">{toast}</div>}
+      </ToastCtx.Provider>
+    </SheetCtx.Provider>
+  );
+}
+
+export function Card({ title, action, onAction, children, className = '', style }) {
+  return (
+    <section className={'card ' + className} style={style}>
+      {(title || action) && <div className="ch"><h3>{title}</h3>{action && <button className="lk" onClick={onAction}>{action}</button>}</div>}
+      {children}
+    </section>
+  );
+}
+export const Empty = ({ children }) => <div className="empty">{children}</div>;
+
+/* ---------- world strip ---------- */
+export function WorldStrip({ places }) {
+  useTick(20000); useExt();
+  return (
+    <div className="strip">
+      {places.map(p => {
+        const pt = parts(p.tz), h = pt.h;
+        const cls = h >= 7 && h < 17 ? 'day' : (h >= 17 && h < 20) || (h >= 5 && h < 7) ? 'dusk' : 'night';
+        const w = wxFor(p), asleep = h < 7 || h >= 23, sh = dayShift(p.tz);
+        return (
+          <div key={p.key} className={'tile ' + cls}>
+            {asleep && <span className="zz">😴</span>}
+            <div className="c">{flag(p)} {p.city}</div>
+            <div className="t">{timeIn(p.tz)}{sh && <small>{sh}</small>}</div>
+            <div className="w">{w ? wxIcon(w.code, w.day) + ' ' + temp(w.t) : '…'}</div>
+            <div className="ppl">{p.members.slice(0, 6).map(m => <Avatar key={m.id} m={m} size={22} ring />)}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

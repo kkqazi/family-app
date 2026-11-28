@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "qazi-family",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "qazi-family-photos" }],
+  "triggers": { "crons": ["5 * * * *"] },
+  "vars": { "FIREBASE_PROJECT": "qazi-family" },
+  "observability": { "enabled": true }
+}

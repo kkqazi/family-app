@@ -1,0 +1,166 @@
+import React, { useEffect, useState } from 'react';
+import { signOut } from 'firebase/auth';
+import { auth } from '../fb.js';
+import { api } from '../api.js';
+import { useStore } from '../store.jsx';
+import { Avatar, Card, Empty, useExt, useToast } from '../ui.jsx';
+import { Slot, PrayerCard, MoneyCard } from './blocks.jsx';
+import { first, flag, ago, callWindows, prefs, savePrefs, baseCurrency, CURRENCIES, IDEA_CATS, tsMs, isStandalone, isIOS, lsGet, lsSet } from '../util.js';
+import { ext, loadNews, convert, loadFx } from '../ext.js';
+
+const TILES = [['news', '📰', 'News', 'Headlines near each family city'], ['ideas', '💡', 'Ideas', 'Gifts, trips, reunions — vote!'], ['call', '📞', 'Call planner', 'When is everyone awake?'],
+  ['money', '💱', 'Money', 'Currency converter'], ['prayer', '🕌', 'Prayer times', 'Every family city'], ['settings', '⚙️', 'Settings', 'You, notifications, family admin']];
+
+export default function More({ sub, setSub, places, refresh }) {
+  const back = <button className="back" onClick={() => setSub('')}>‹ More</button>;
+  if (sub === 'news') return <>{back}<News places={places} /></>;
+  if (sub === 'ideas') return <>{back}<Ideas /></>;
+  if (sub === 'call') return <>{back}<Call places={places} /></>;
+  if (sub === 'money') return <>{back}<Money /></>;
+  if (sub === 'prayer') return <>{back}<Prayer places={places} refresh={refresh} /></>;
+  if (sub === 'settings') return <>{back}<Settings refresh={refresh} /></>;
+  return <><div className="h1" style={{ marginBottom: 12 }}>More</div><div className="tiles">{TILES.map(t => <button key={t[0]} className="mt" onClick={() => setSub(t[0])}><span className="e">{t[1]}</span><b>{t[2]}</b><span>{t[3]}</span></button>)}</div></>;
+}
+
+function News({ places }) {
+  useExt();
+  const [place, setPlace] = useState(places[0] && places[0].city);
+  useEffect(() => { if (place) loadNews(place); }, [place]);
+  const c = ext.news[place];
+  return <>
+    <div className="h1">News</div>
+    <div className="chips" style={{ margin: '8px 0 12px' }}>{places.map(p => <button key={p.key} className={'chip' + (place === p.city ? ' on' : '')} onClick={() => setPlace(p.city)}>{flag(p)} {p.city}</button>)}</div>
+    <Card className="news">
+      {!c && <Empty>Loading headlines…</Empty>}
+      {c && c.items.map((n, i) => <a key={i} href={n.l} target="_blank" rel="noopener"><b>{n.t}</b><span className="sm muted">{n.s}{n.d ? ' · ' + ago(n.d) : ''}</span></a>)}
+      {c && !c.items.length && <Empty>{c.error ? 'News is not available right now.' : 'No headlines found'}</Empty>}
+    </Card>
+    <div className="sm muted" style={{ marginTop: 8 }}>From Google News. Tapping opens the original article.</div>
+  </>;
+}
+
+function Ideas() {
+  const { ideas, members, me, isAdmin, actions } = useStore(); const toast = useToast();
+  const [text, setText] = useState(''); const [cat, setCat] = useState('trip');
+  const list = ideas.slice().sort((a, b) => (b.votes || []).length - (a.votes || []).length || tsMs(b.createdAt) - tsMs(a.createdAt));
+  return <>
+    <div className="h1">Ideas</div>
+    <Card style={{ margin: '10px 0 14px' }}>
+      <textarea value={text} onChange={e => setText(e.target.value)} maxLength={300} placeholder="e.g. Family reunion in Lahore next summer?" />
+      <div className="acts"><select className="f" style={{ width: 'auto' }} value={cat} onChange={e => setCat(e.target.value)}>{Object.keys(IDEA_CATS).map(k => <option key={k} value={k}>{IDEA_CATS[k]}</option>)}</select><span className="sp" />
+        <button className="btn" disabled={!text.trim()} onClick={async () => { try { await actions.addIdea(text.trim(), cat); setText(''); } catch (e) { toast('Could not save'); } }}>Add idea</button></div>
+    </Card>
+    <Card>{list.map(i => { const a = members.find(m => m.id === i.by), v = i.votes || [], mine = me && v.includes(me.id);
+      return <div className="row" key={i.id}><div className="grow"><div className="nm">{i.text}</div><div className="ds">{IDEA_CATS[i.cat] || IDEA_CATS.other} · {a ? first(a.name) : 'Family'}{((me && i.by === me.id) || isAdmin) && <> · <button className="inl" onClick={() => actions.deleteIdea(i.id)}>delete</button></>}</div>
+        {v.length > 0 && <div className="voters">{v.map(id => members.find(m => m.id === id)).filter(Boolean).slice(0, 8).map(m => <Avatar key={m.id} m={m} size={20} />)}</div>}</div>
+        <button className={'re big' + (mine ? ' on' : '')} onClick={() => actions.vote(i)}>👍 {v.length}</button></div>; })}
+      {!list.length && <Empty>No ideas yet — start one!</Empty>}</Card>
+  </>;
+}
+
+function Call({ places }) {
+  const { members, me } = useStore();
+  const [sel, setSel] = useState(() => members.filter(m => !me || m.id !== me.id).map(m => m.id));
+  const chosen = members.filter(m => sel.includes(m.id) || (me && m.id === me.id));
+  const wins = callWindows(chosen, 72);
+  return <>
+    <div className="h1">Call planner</div>
+    <div className="muted" style={{ marginBottom: 10 }}>Pick who’s joining. Shows times when everyone is awake ({prefs.awakeFrom}:00–{prefs.awakeTo}:00 their time).</div>
+    <div className="chips" style={{ marginBottom: 12 }}>{members.filter(m => !me || m.id !== me.id).map(m => { const on = sel.includes(m.id); return <button key={m.id} className={'chip' + (on ? ' on' : '')} onClick={() => setSel(on ? sel.filter(x => x !== m.id) : [...sel, m.id])}><Avatar m={m} size={20} />{first(m.name)}</button>; })}</div>
+    <Card>{wins.slice(0, 6).map((w, i) => <Slot key={i} w={w} places={places} />)}{!wins.length && <Empty>No shared awake time in the next 3 days. Try fewer people.</Empty>}</Card>
+  </>;
+}
+
+function Money() {
+  useExt();
+  const { me } = useStore(); const base = baseCurrency(me);
+  const [amt, setAmt] = useState('100'); const [from, setFrom] = useState(base); const [to, setTo] = useState(base === 'PKR' ? 'GBP' : 'PKR');
+  useEffect(() => { loadFx(base); }, [base]);
+  const v = convert(+amt || 0, from, to);
+  return <>
+    <div className="h1">Money</div>
+    <Card style={{ margin: '10px 0 14px' }}>
+      <div className="three"><input className="f" type="number" inputMode="decimal" value={amt} onChange={e => setAmt(e.target.value)} />
+        <select className="f" value={from} onChange={e => setFrom(e.target.value)}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select>
+        <select className="f" value={to} onChange={e => setTo(e.target.value)}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></div>
+      <div className="big" style={{ marginTop: 14 }}>{v == null ? 'Loading rates…' : `${amt || 0} ${from} = ${v.toLocaleString('en-GB', { maximumFractionDigits: 2 })} ${to}`}</div>
+      <button className="btn sm ghost" style={{ marginTop: 10 }} onClick={() => { setFrom(to); setTo(from); }}>⇅ Swap</button>
+    </Card>
+    <MoneyCard base={base} />
+  </>;
+}
+
+function Prayer({ places, refresh }) {
+  if (!prefs.prayer) return <Card><b>Prayer times are switched off</b><div style={{ marginTop: 10 }}><button className="btn" onClick={() => { savePrefs({ prayer: true }); refresh(); }}>Switch on</button></div></Card>;
+  return <><div className="h1" style={{ marginBottom: 10 }}>Prayer times</div><div className="grid two">{places.map(p => <PrayerCard key={p.key} place={p} />)}</div></>;
+}
+
+/* ---------- notifications ---------- */
+function b64ToBytes(b64) { const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); }
+async function enablePush(subscribePush) {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') {
+    if (isIOS() && !isStandalone()) throw new Error('On iPhone, first add Family to your Home Screen, then open it from there.');
+    throw new Error('This browser does not support notifications.');
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('Notifications were not allowed. You can turn them on in your phone settings.');
+  const reg = await navigator.serviceWorker.ready;
+  const { vapidPublicKey } = await api('/api/config');
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(vapidPublicKey) });
+  await subscribePush(sub.toJSON());
+  lsSet('pushOn', '1');
+}
+export function PushCard() {
+  const { actions } = useStore(); const toast = useToast();
+  const [on, setOn] = useState(!!lsGet('pushOn', '') && typeof Notification !== 'undefined' && Notification.permission === 'granted');
+  const [busy, setBusy] = useState(false);
+  return <Card title="🔔 Notifications">
+    <div className="sm muted" style={{ marginBottom: 10 }}>Get a ping for new posts, photos and plans, plus a morning reminder on birthdays.</div>
+    {on ? <><div className="okmsg">✓ Notifications are on for this device</div><button className="btn sm ghost" style={{ marginTop: 10 }} onClick={() => actions.testPush().then(r => toast(r.sent ? 'Test sent 🔔' : 'No phones signed up yet')).catch(() => toast('Could not send a test'))}>Send a test</button></>
+      : <button className="btn block" disabled={busy} onClick={async () => { setBusy(true); try { await enablePush(actions.subscribePush); setOn(true); toast('Notifications on 🔔'); } catch (e) { toast(e.message || 'Could not turn on notifications'); } setBusy(false); }}>{busy ? 'Turning on…' : 'Turn on notifications'}</button>}
+  </Card>;
+}
+
+function Settings({ refresh }) {
+  const { user, me, family, isAdmin, invite, members, actions, accessList } = useStore(); const toast = useToast();
+  const all = accessList || [];
+  const [p, setP] = useState({ ...prefs }); const [fam, setFam] = useState(family ? family.name : '');
+  const set = (k, v) => setP(x => ({ ...x, [k]: v }));
+  return <>
+    <div className="h1" style={{ marginBottom: 10 }}>Settings</div>
+    <div className="grid two">
+      <Card title="👤 You">
+        <div className="row"><Avatar m={me} /><div className="grow"><div className="nm">{me ? me.name : '—'}</div><div className="ds">{user.email}</div></div><button className="btn sm ghost" onClick={() => signOut(auth)}>Sign out</button></div>
+      </Card>
+      <PushCard />
+      <Card title="🎛 This device">
+        <div className="pair">
+          <div><label className="l">Temperature</label><select className="f" value={p.unit} onChange={e => set('unit', e.target.value)}><option value="C">°C</option><option value="F">°F</option></select></div>
+          <div><label className="l">Clock</label><select className="f" value={p.h24 ? '24' : '12'} onChange={e => set('h24', e.target.value === '24')}><option value="24">24-hour</option><option value="12">12-hour</option></select></div>
+          <div><label className="l">My currency</label><select className="f" value={p.base} onChange={e => set('base', e.target.value)}><option value="">Automatic</option>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></div>
+          <div><label className="l">Prayer times</label><select className="f" value={p.prayer ? '1' : '0'} onChange={e => set('prayer', e.target.value === '1')}><option value="1">On</option><option value="0">Off</option></select></div>
+          <div><label className="l">Awake from</label><input className="f" type="number" min="0" max="23" value={p.awakeFrom} onChange={e => set('awakeFrom', +e.target.value)} /></div>
+          <div><label className="l">Awake until</label><input className="f" type="number" min="1" max="24" value={p.awakeTo} onChange={e => set('awakeTo', +e.target.value)} /></div>
+        </div>
+        <div className="acts"><button className="btn" onClick={() => { savePrefs({ ...p, awakeTo: Math.max(p.awakeFrom + 1, p.awakeTo) }); refresh(); toast('Saved'); }}>Save</button></div>
+      </Card>
+      {isAdmin && <Card title="🛡 Family admin">
+        <label className="l">Family name</label>
+        <div className="inline"><input className="f" value={fam} onChange={e => setFam(e.target.value)} /><button className="btn" onClick={async () => { await actions.setFamilyName(fam.trim() || 'Our Family'); toast('Saved'); }}>Save</button></div>
+        <label className="l">Family code (send this to relatives)</label>
+        <div className="codebox">{invite || '…'}</div>
+        <div className="acts" style={{ justifyContent: 'flex-start' }}>
+          <button className="btn sm" onClick={async () => { const msg = `Join our family app 💚\n1) Open ${location.origin}\n2) Add it to your Home Screen\n3) Sign in and enter the family code: ${invite}`; if (navigator.share) { try { await navigator.share({ text: msg }); } catch (e) { /* cancelled */ } } else { await navigator.clipboard.writeText(msg); toast('Invite copied — paste it into WhatsApp'); } }}>Share invite</button>
+          <button className="btn sm ghost" style={{ marginLeft: 8 }} onClick={async () => { await actions.newInviteCode(); toast('New code made — the old one no longer works'); }}>New code</button>
+        </div>
+        <label className="l" style={{ marginTop: 18 }}>People who have joined</label>
+        {all.map(a => { const m = members.find(x => x.id === a.memberId); const adm = (family.admins || []).includes(a.id); return <div className="row" key={a.id}>
+          <Avatar m={m || { name: a.name || a.email }} size={34} /><div className="grow"><div className="nm">{m ? m.name : (a.name || 'Not linked yet')}{adm && <span className="pill" style={{ marginLeft: 6 }}>Admin</span>}</div><div className="ds">{a.email}</div></div>
+          {a.id !== user.uid && <><button className="btn sm ghost" onClick={() => actions.setAdmin(a.id, !adm)}>{adm ? 'Remove admin' : 'Make admin'}</button>
+            <button className="btn sm danger" style={{ marginLeft: 6 }} onClick={async () => { if (window.confirm('Remove ' + (m ? m.name : a.email) + ' from the app?')) await actions.removeAccess(a.id); }}>Remove</button></>}
+        </div>; })}
+      </Card>}
+    </div>
+  </>;
+}

@@ -1,0 +1,153 @@
+import React, { useMemo, useState } from 'react';
+import { useStore } from '../store.jsx';
+import { Avatar, Card, Empty, useSheet, useToast, useTick } from '../ui.jsx';
+import { MemberForm, EventForm } from './forms.jsx';
+import { BirthdayRow, EventRow, Slot, Post, PrayerCard, MoneyCard } from './blocks.jsx';
+import { greeting, first, nextBirthday, myToday, callWindows, flag, timeIn, temp, tsMs, prefs, baseCurrency, ago, dmy, isStandalone, isIOS } from '../util.js';
+import { wxFor, wxIcon } from '../ext.js';
+
+/* ================= HOME ================= */
+export function Home({ places, go }) {
+  useTick(60000);
+  const { me, members, events, posts, photos } = useStore(); const { open } = useSheet();
+  const bds = members.map(nextBirthday).filter(Boolean).sort((a, b) => a.days - b.days);
+  const today = bds.filter(b => b.days === 0);
+  const t = myToday();
+  const up = events.filter(e => (e.end || e.start) >= t).sort((a, b) => a.start < b.start ? -1 : 1).slice(0, 4);
+  const others = members.filter(m => !me || m.id !== me.id);
+  const win = useMemo(() => callWindows(others.concat(me ? [me] : []), 48)[0], [members.length, me && me.id]);
+  const latest = posts.slice().sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)).slice(0, 2);
+  const potw = photos.length ? photos.slice().sort((a, b) => tsMs(a.createdAt) - tsMs(b.createdAt))[Math.floor(Date.now() / 604800000) % photos.length] : null;
+  const myPlace = me ? places.find(p => p.tz === me.tz && p.city === me.city) : places[0];
+  const missing = members.filter(m => !m.birthday).length;
+  return <>
+    <InstallTip />
+    <div className="h1">{greeting()}{me ? ', ' + first(me.name) : ''} 👋</div>
+    <div className="muted" style={{ marginBottom: 14 }}>{members.length} family members in {places.length} {places.length === 1 ? 'place' : 'places'}</div>
+    {today.map(b => <div key={b.m.id} className="banner"><span className="e">🎂</span><div><b>Happy birthday, {first(b.m.name)}!</b><div className="sm">It’s their birthday today in {b.m.city}{b.age ? ' · turning ' + b.age : ''}. Send some love on the Wall 💬</div></div></div>)}
+    <div className="grid two">
+      <Card title="🎂 Birthdays" action="See all" onAction={() => go('plans', 'birthdays')}>
+        {bds.slice(0, 4).map(b => <BirthdayRow key={b.m.id} b={b} />)}
+        {!bds.length && <Empty>No birthdays yet — add them in Family</Empty>}
+        {missing > 0 && <div className="sm muted" style={{ marginTop: 6 }}>{missing} birthdays still to add · <button className="inl" onClick={() => go('family')}>add</button></div>}
+      </Card>
+      <Card title="📅 Coming up" action="+ Add" onAction={() => open(<EventForm />)}>
+        {up.map(e => <EventRow key={e.id} e={e} />)}
+        {!up.length && <Empty>No plans yet. Add a holiday, visit or celebration.</Empty>}
+      </Card>
+      <Card title="📞 Best time to call everyone" action="Plan" onAction={() => go('more', 'call')}>
+        {win ? <Slot w={win} places={places} /> : <Empty>No time in the next 2 days when everyone is awake. Try the planner with fewer people.</Empty>}
+      </Card>
+      <Card title="💬 Family wall" action="Open" onAction={() => go('wall')}>
+        {latest.map(p => <Post key={p.id} p={p} />)}
+        {!latest.length && <Empty>Share news, a photo moment or a du’a request.</Empty>}
+        <button className="btn ghost block" style={{ marginTop: 8 }} onClick={() => go('wall')}>Write a post</button>
+      </Card>
+      {potw && <Card title="📸 Photo of the week" action="Album" onAction={() => go('photos')}><img className="potw" src={potw.url} alt="" loading="lazy" />{potw.caption && <div className="sm muted" style={{ marginTop: 8 }}>{potw.caption}</div>}</Card>}
+      {prefs.prayer && <PrayerCard place={myPlace} compact onMore={() => go('more', 'prayer')} />}
+      <MoneyCard base={baseCurrency(me)} onMore={() => go('more', 'money')} />
+    </div>
+  </>;
+}
+
+function InstallTip() {
+  const [hide, setHide] = useState(localStorage.getItem('fam_hideInstall') === '1');
+  if (hide || isStandalone()) return null;
+  const dismiss = () => { localStorage.setItem('fam_hideInstall', '1'); setHide(true); };
+  return <div className="tip"><span className="e">📲</span><div className="grow"><b>Add Family to your Home Screen</b><div className="sm">{isIOS() ? 'In Safari tap Share ⬆︎ then “Add to Home Screen”. You’ll get notifications and it opens like an app.' : 'Open your browser menu ⋮ and tap “Install app” or “Add to Home screen”.'}</div></div><button className="x" onClick={dismiss}>✕</button></div>;
+}
+
+/* ================= FAMILY ================= */
+export function Family({ places }) {
+  useTick(30000);
+  const { me } = useStore(); const { open } = useSheet();
+  return <>
+    <div className="ch"><div className="h1">Family</div><button className="btn sm" onClick={() => open(<MemberForm />)}>+ Add person</button></div>
+    {places.map(p => { const w = wxFor(p); return <Card key={p.key} style={{ marginBottom: 14 }} title={<>{flag(p)} {p.city}{p.country && p.country !== p.city ? <span className="muted sm"> {p.country}</span> : null}</>}>
+      <span className="pill pinned">{timeIn(p.tz)}{w ? ' · ' + wxIcon(w.code, w.day) + ' ' + temp(w.t) : ''}</span>
+      {p.members.map(m => { const b = nextBirthday(m); return <div className="row" key={m.id}>
+        <Avatar m={m} />
+        <button className="grow left" onClick={() => open(<MemberForm member={m} />)}><div className="nm">{m.name}{me && m.id === me.id && <span className="pill" style={{ marginLeft: 6 }}>You</span>}{m.uid ? '' : <span className="muted sm"> · not joined yet</span>}</div>
+          <div className="ds">{m.relation ? m.relation + ' · ' : ''}{b ? '🎂 ' + dmy(b.iso).slice(0, 5) + ' (' + (b.days === 0 ? 'today!' : b.days + ' days') + ')' : <span className="warn">Add birthday</span>}</div></button>
+        {m.phone && <a className="btn sm ghost" href={'https://wa.me/' + m.phone.replace(/[^0-9]/g, '')} target="_blank" rel="noopener">WhatsApp</a>}
+      </div>; })}
+    </Card>; })}
+  </>;
+}
+
+/* ================= PLANS ================= */
+export function Plans({ view, setView }) {
+  const { members, events } = useStore(); const { open } = useSheet();
+  const t = myToday();
+  const up = events.filter(e => (e.end || e.start) >= t).sort((a, b) => a.start < b.start ? -1 : 1);
+  const past = events.filter(e => (e.end || e.start) < t).sort((a, b) => a.start < b.start ? 1 : -1).slice(0, 6);
+  const bds = members.map(nextBirthday).filter(Boolean).sort((a, b) => a.days - b.days);
+  const miss = members.filter(m => !m.birthday);
+  return <>
+    <div className="ch"><div className="h1">Plans</div><button className="btn sm" onClick={() => open(<EventForm />)}>+ Add plan</button></div>
+    <div className="seg"><button className={view !== 'birthdays' ? 'on' : ''} onClick={() => setView('events')}>Holidays & events</button><button className={view === 'birthdays' ? 'on' : ''} onClick={() => setView('birthdays')}>Birthdays</button></div>
+    {view === 'birthdays' ? <>
+      <Card>{bds.map(b => <BirthdayRow key={b.m.id} b={b} />)}{!bds.length && <Empty>No birthdays yet</Empty>}</Card>
+      {miss.length > 0 && <Card title="Missing birthdays" style={{ marginTop: 14 }}>{miss.map(m => <div className="row" key={m.id}><Avatar m={m} /><div className="grow nm">{m.name}</div><button className="btn sm ghost" onClick={() => open(<MemberForm member={m} />)}>Add</button></div>)}</Card>}
+    </> : <>
+      <Card>{up.map(e => <EventRow key={e.id} e={e} />)}{!up.length && <Empty>Nothing planned yet. Add a holiday, a visit, a wedding or Eid plans.</Empty>}</Card>
+      {past.length > 0 && <Card title="Recent" style={{ marginTop: 14, opacity: .8 }}>{past.map(e => <EventRow key={e.id} e={e} />)}</Card>}
+    </>}
+  </>;
+}
+
+/* ================= PHOTOS ================= */
+function resize(file) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { const M = 1600, s = Math.min(1, M / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', 0.84); };
+    img.onerror = () => rej(new Error('decode')); img.src = u;
+  });
+}
+export function Photos() {
+  const { photos, actions, members, me, isAdmin } = useStore(); const { open, close } = useSheet(); const toast = useToast();
+  const [busy, setBusy] = useState('');
+  const list = photos.slice().sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt));
+  async function onFiles(e) {
+    const files = Array.from(e.target.files || []); e.target.value = ''; if (!files.length) return;
+    const caption = files.length === 1 ? (window.prompt('Add a caption (optional)') || '') : '';
+    let ok = 0;
+    for (let i = 0; i < files.length; i++) {
+      setBusy(`Uploading ${i + 1} of ${files.length}…`);
+      try { await actions.uploadPhoto(await resize(files[i]), caption); ok++; } catch (err) { toast('One photo could not be uploaded'); }
+    }
+    setBusy(''); if (ok) toast(ok + (ok === 1 ? ' photo' : ' photos') + ' shared with the family 📸');
+  }
+  function view(p) {
+    const a = members.find(m => m.id === p.by);
+    open(<Viewer p={p} a={a} canDelete={isAdmin || (me && p.by === me.id)} onDelete={async () => { await actions.deletePhoto(p); close(); }} />);
+  }
+  return <>
+    <div className="ch"><div className="h1">Photos</div><label className="btn sm">{busy ? 'Uploading…' : '+ Add photos'}<input type="file" accept="image/*" multiple hidden onChange={onFiles} disabled={!!busy} /></label></div>
+    {busy && <div className="tip"><span className="e">⏳</span><div className="grow">{busy}</div></div>}
+    {list.length ? <div className="photos">{list.map(p => <button key={p.id} className="ph" onClick={() => view(p)}><img src={p.url} alt="" loading="lazy" /></button>)}</div> : <Card><Empty>No photos yet. Be the first to share one! 📸</Empty></Card>}
+  </>;
+}
+function Viewer({ p, a, canDelete, onDelete }) {
+  const { close } = useSheet(); const [conf, setConf] = useState(false);
+  return <div className="viewer">
+    <img src={p.url} alt="" />
+    <div style={{ marginTop: 10 }}>{p.caption && <b>{p.caption}</b>}<div className="sm muted">{a ? a.name + ' · ' : ''}{ago(tsMs(p.createdAt))}</div></div>
+    <div className="acts">{canDelete && <><button className="btn danger" onClick={() => conf ? onDelete() : setConf(true)}>{conf ? 'Tap again to delete' : 'Delete'}</button><span className="sp" /></>}<a className="btn ghost" href={p.url} target="_blank" rel="noopener">Download</a><button className="btn" onClick={close}>Close</button></div>
+  </div>;
+}
+
+/* ================= WALL ================= */
+export function Wall() {
+  const { posts, actions, me } = useStore(); const toast = useToast();
+  const [text, setText] = useState(''); const [busy, setBusy] = useState(false);
+  const list = posts.slice().sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt));
+  return <>
+    <div className="h1">Family wall</div><div className="muted" style={{ marginBottom: 12 }}>News, wishes, du’a requests and little moments</div>
+    <Card style={{ marginBottom: 14 }}>
+      <textarea value={text} onChange={e => setText(e.target.value)} maxLength={1000} placeholder={'What’s new' + (me ? ', ' + first(me.name) : '') + '?'} />
+      <div className="acts"><button className="btn" disabled={busy || !text.trim()} onClick={async () => { setBusy(true); try { await actions.addPost(text.trim()); setText(''); toast('Posted — the family will be notified'); } catch (e) { toast('Could not post — check connection'); } setBusy(false); }}>Post</button></div>
+    </Card>
+    <Card>{list.map(p => <Post key={p.id} p={p} />)}{!list.length && <Empty>No posts yet</Empty>}</Card>
+  </>;
+}

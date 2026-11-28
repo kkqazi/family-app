@@ -1,0 +1,135 @@
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, arrayUnion, arrayRemove, serverTimestamp } from 'firebase/firestore';
+import { auth, db, FAMILY } from './fb.js';
+import { api, apiJSON } from './api.js';
+import { uid, COLORS } from './util.js';
+
+const Ctx = createContext(null);
+export const useStore = () => useContext(Ctx);
+
+const famRef = () => doc(db, 'families', FAMILY);
+const col = name => collection(db, 'families', FAMILY, name);
+const item = (name, id) => doc(db, 'families', FAMILY, name, id);
+const announce = (c, id) => apiJSON('/api/notify', { c, id }).catch(() => {});
+
+export function StoreProvider({ children }) {
+  const [user, setUser] = useState(undefined);         // undefined = loading
+  const [access, setAccess] = useState(undefined);     // my access doc
+  const [famExists, setFamExists] = useState(undefined);
+  const [family, setFamily] = useState(null);
+  const [invite, setInvite] = useState(null);
+  const [data, setData] = useState({ members: [], events: [], ideas: [], posts: [], photos: [], accessList: [] });
+
+  useEffect(() => onAuthStateChanged(auth, u => { setUser(u || null); if (!u) { setAccess(undefined); setFamExists(undefined); } }), []);
+
+  // my access + whether the family exists
+  useEffect(() => {
+    if (!user) return;
+    const offA = onSnapshot(item('access', user.uid), s => setAccess(s.exists() ? { id: s.id, ...s.data() } : null), () => setAccess(null));
+    getDoc(famRef()).then(s => setFamExists(s.exists())).catch(() => setFamExists(false));
+    return offA;
+  }, [user]);
+
+  // live family data once I'm in
+  useEffect(() => {
+    if (!user || !access) return;
+    const offs = [onSnapshot(famRef(), s => setFamily(s.exists() ? s.data() : null))];
+    offs.push(onSnapshot(item('private', 'invite'), s => setInvite(s.exists() ? s.data().code : null), () => setInvite(null)));
+    ['members', 'events', 'ideas', 'posts', 'photos', 'access'].forEach(name => {
+      offs.push(onSnapshot(col(name), snap => {
+        const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        setData(prev => ({ ...prev, [name === 'access' ? 'accessList' : name]: list }));
+      }, () => {}));
+    });
+    return () => offs.forEach(f => f());
+  }, [user, access && access.id]);
+
+  const me = useMemo(() => access && data.members.find(m => m.id === access.memberId) || null, [access, data.members]);
+  const isAdmin = !!(user && family && (family.admins || []).includes(user.uid));
+  const by = me ? me.id : '';
+
+  const actions = useMemo(() => ({
+    /* ---- first-time family creation (becomes admin) ---- */
+    async createFamily(name, seed, myIndex) {
+      const u = auth.currentUser;
+      await setDoc(famRef(), { name, admins: [u.uid], createdAt: serverTimestamp() });
+      const code = Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+      await setDoc(item('private', 'invite'), { code });
+      const ids = seed.map(() => uid());
+      const mine = ids[myIndex] || ids[0];
+      await setDoc(item('access', u.uid), { memberId: mine, name: u.displayName || '', email: u.email || '', role: 'member', code: '', tokens: [], joinedAt: serverTimestamp() });
+      for (let i = 0; i < seed.length; i++) {
+        await setDoc(item('members', ids[i]), { ...seed[i], color: COLORS[i % COLORS.length], uid: i === myIndex ? u.uid : '', createdAt: serverTimestamp() });
+      }
+      setFamExists(true);
+    },
+    /* ---- joining with the family code ---- */
+    async join(code) {
+      const u = auth.currentUser;
+      await setDoc(item('access', u.uid), { memberId: '', name: u.displayName || '', email: u.email || '', role: 'member', code: code.trim().toUpperCase(), tokens: [], joinedAt: serverTimestamp() });
+    },
+    async claim(memberId) {
+      const u = auth.currentUser;
+      await updateDoc(item('members', memberId), { uid: u.uid });
+      await updateDoc(item('access', u.uid), { memberId });
+    },
+    async createSelf(d) {
+      const u = auth.currentUser, id = uid();
+      await setDoc(item('members', id), { ...d, color: COLORS[Math.floor(Math.random() * COLORS.length)], uid: u.uid, createdAt: serverTimestamp(), createdBy: u.uid });
+      await updateDoc(item('access', u.uid), { memberId: id });
+    },
+    /* ---- people ---- */
+    async saveMember(d) {
+      const id = d.id || uid();
+      const clean = { name: d.name, city: d.city, country: d.country, cc: d.cc, lat: +d.lat, lon: +d.lon, tz: d.tz, birthday: d.birthday || '', relation: d.relation || '', phone: d.phone || '' };
+      if (d.id) await updateDoc(item('members', id), clean);
+      else await setDoc(item('members', id), { ...clean, color: COLORS[Math.floor(Math.random() * COLORS.length)], uid: '', createdAt: serverTimestamp(), createdBy: auth.currentUser.uid });
+    },
+    deleteMember: id => deleteDoc(item('members', id)),
+    /* ---- plans ---- */
+    async saveEvent(e) {
+      const id = e.id || uid();
+      const d = { type: e.type, title: e.title, start: e.start, end: e.end || '', place: e.place || '', who: e.who || [], notes: e.notes || '' };
+      if (e.id) await updateDoc(item('events', id), d);
+      else { await setDoc(item('events', id), { ...d, by, createdAt: serverTimestamp() }); announce('events', id); }
+    },
+    deleteEvent: id => deleteDoc(item('events', id)),
+    /* ---- wall ---- */
+    async addPost(text) { const id = uid(); await setDoc(item('posts', id), { text, by, reactions: {}, createdAt: serverTimestamp() }); announce('posts', id); },
+    deletePost: id => deleteDoc(item('posts', id)),
+    react(post, emoji) {
+      const has = ((post.reactions || {})[emoji] || []).includes(by);
+      return updateDoc(item('posts', post.id), { ['reactions.' + emoji]: has ? arrayRemove(by) : arrayUnion(by) });
+    },
+    /* ---- ideas ---- */
+    async addIdea(text, cat) { const id = uid(); await setDoc(item('ideas', id), { text, cat, by, votes: [by], createdAt: serverTimestamp() }); announce('ideas', id); },
+    deleteIdea: id => deleteDoc(item('ideas', id)),
+    vote(idea) { const has = (idea.votes || []).includes(by); return updateDoc(item('ideas', idea.id), { votes: has ? arrayRemove(by) : arrayUnion(by) }); },
+    /* ---- photos ---- */
+    async uploadPhoto(blob, caption) {
+      const r = await api('/api/photos', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob });
+      await setDoc(item('photos', r.id), { fileId: r.id, url: r.url, caption: caption || '', by, createdAt: serverTimestamp() });
+      announce('photos', r.id);
+    },
+    async deletePhoto(p) {
+      try { await api('/api/photo/' + (p.fileId || p.id), { method: 'DELETE' }); } catch (e) { /* already gone */ }
+      await deleteDoc(item('photos', p.id));
+    },
+    /* ---- admin ---- */
+    setFamilyName: name => updateDoc(famRef(), { name }),
+    async newInviteCode() {
+      const code = Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+      await setDoc(item('private', 'invite'), { code });
+      return code;
+    },
+    setAdmin: (uidX, on) => updateDoc(famRef(), { admins: on ? arrayUnion(uidX) : arrayRemove(uidX) }),
+    removeAccess: uidX => deleteDoc(item('access', uidX)),
+    /* ---- notifications ---- */
+    subscribePush: sub => apiJSON('/api/push/subscribe', { sub }),
+    testPush: () => apiJSON('/api/push/test', {})
+  }), [by]);
+
+  const value = { user, access, famExists, family, invite, me, isAdmin, ...data, actions };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
