@@ -6,6 +6,7 @@ import { useStore } from '../store.jsx';
 import { Avatar, Card, Empty, useExt, useToast } from '../ui.jsx';
 import { Slot, PrayerCard, MoneyCard } from './blocks.jsx';
 import { PicEditor } from './forms.jsx';
+import { mapLink } from '../location.js';
 import { first, flag, ago, callWindows, prefs, savePrefs, baseCurrency, CURRENCIES, IDEA_CATS, tsMs, isStandalone, isIOS, lsGet, lsSet } from '../util.js';
 import { ext, loadNews, convert, loadFx } from '../ext.js';
 
@@ -136,9 +137,10 @@ function Settings({ refresh }) {
       <Card title="👤 You">
         <div className="row"><Avatar m={me} /><div className="grow"><div className="nm">{me ? me.name : '—'}</div><div className="ds">{user.email}</div></div><button className="btn sm ghost" onClick={() => signOut(auth)}>Sign out</button></div>
         {me && <PicEditor member={me} />}
-        <div className="sm muted" style={{ marginTop: 10 }}>🔒 Family admins can see when you joined and when you open the app.</div>
+        <div className="sm muted" style={{ marginTop: 10 }}>🔒 Family admins can see when you joined and when you open the app (and your location, only if you turn that on below).</div>
       </Card>
       <PushCard />
+      <LocationCard />
       <Card title="🎛 This device">
         <div className="pair">
           <div><label className="l">Temperature</label><select className="f" value={p.unit} onChange={e => set('unit', e.target.value)}><option value="C">°C</option><option value="F">°F</option></select></div>
@@ -171,6 +173,37 @@ function Settings({ refresh }) {
   </>;
 }
 
+// Each person decides whether admins can see where they last opened the app
+function LocationCard() {
+  const { access, actions, family } = useStore(); const toast = useToast();
+  const [prec, setPrec] = useState((access && access.locPrec) || 'city'); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const on = !!(access && access.locOn), loc = access && access.loc;
+  const ms = t => (typeof t === 'number' ? t : t && t.toDate ? t.toDate().getTime() : 0);
+  const z = n => String(n).padStart(2, '0'), stamp = t => { const d = new Date(t); return `${z(d.getDate())}-${z(d.getMonth() + 1)}-${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`; };
+  async function turnOn(p) {
+    setBusy(true); setErr('');
+    try { await actions.shareLocation(p); toast('Location sharing is on'); }
+    catch (e) { setErr(e.code === 'denied' ? 'Location is blocked for this app. iPhone: Settings → Privacy & Security → Location Services → Safari Websites → While Using. Android: tap the lock icon by the address → Permissions → Location.' : 'Could not get your location — try again outside or with Wi-Fi on.'); }
+    setBusy(false);
+  }
+  return <Card title="📍 Share my location">
+    <div className="sm muted">Off unless you turn it on. When on, each time you open the app it saves where you are, so <b>family admins</b> can see your last location. It never tracks you in the background.</div>
+    {on ? <>
+      {loc && <div className="okmsg">Last shared: <a href={mapLink(loc)} target="_blank" rel="noopener">{loc.label}</a>{ms(loc.at) ? ' · ' + stamp(ms(loc.at)) : ''}</div>}
+      <div className="sm muted" style={{ marginTop: 8 }}>Detail: {access.locPrec === 'exact' ? 'exact (street level)' : 'town or city only'}</div>
+      <div className="acts" style={{ justifyContent: 'flex-start' }}>
+        <button className="btn sm ghost" disabled={busy} onClick={() => turnOn(access.locPrec === 'exact' ? 'city' : 'exact')}>{access.locPrec === 'exact' ? 'Switch to town/city only' : 'Switch to exact'}</button>
+        <button className="btn sm danger" disabled={busy} onClick={async () => { await actions.stopLocation(); toast('Location sharing is off and your last location was deleted'); }}>Turn off</button>
+      </div>
+    </> : <>
+      <label className="l">How much detail</label>
+      <div className="seg" style={{ marginBottom: 0 }}><button className={prec === 'city' ? 'on' : ''} onClick={() => setPrec('city')}>Town / city</button><button className={prec === 'exact' ? 'on' : ''} onClick={() => setPrec('exact')}>Exact</button></div>
+      <div className="acts" style={{ justifyContent: 'flex-start' }}><button className="btn" disabled={busy} onClick={() => turnOn(prec)}>{busy ? 'Finding you…' : 'Turn on'}</button></div>
+    </>}
+    {err && <div className="err">{err}</div>}
+  </Card>;
+}
+
 // Admin only: last time each person opened the app, plus every recent open
 function ActivityLog({ all, visits, members, stamp }) {
   const [n, setN] = useState(30);
@@ -179,10 +212,11 @@ function ActivityLog({ all, visits, members, stamp }) {
   const people = all.map(a => ({ a, m: members.find(x => x.id === a.memberId), last: ms(a.lastSeen) || ms((visits.find(v => v.uid === a.id) || {}).at) }))
     .sort((x, y) => y.last - x.last);
   const fresh = t => Date.now() - t < 15 * 60000 ? '#2BB673' : Date.now() - t < 86400000 ? '#F2B33D' : '#C9C3B6';
-  return <Card title="📈 Activity log · admins only">
+  return <Card title="📈 Activity & location · admins only">
     <label className="l" style={{ marginTop: 0 }}>Last opened the app</label>
     <div className="vlog">{people.map(({ a, m, last }) => <div className="row" key={a.id}><Avatar m={m || { name: a.name || a.email }} size={30} />
-      <div className="grow"><div className="nm">{m ? m.name : (a.name || a.email)}</div></div>
+      <div className="grow"><div className="nm">{m ? m.name : (a.name || a.email)}</div>
+        <div className="ds">{a.locOn && a.loc ? <a href={mapLink(a.loc)} target="_blank" rel="noopener">📍 {a.loc.label}</a> : <span>📍 Not sharing location</span>}{a.locOn && a.loc && ms(a.loc.at) ? ' · ' + stamp(ms(a.loc.at)) : ''}</div></div>
       <div className="sm" style={{ textAlign: 'right' }}>{last ? <><span className="dot" style={{ background: fresh(last) }} />{stamp(last)}</> : <span className="muted">Not since this log started</span>}</div></div>)}</div>
     <label className="l">Every app open · newest first</label>
     {visits.length ? <div className="vlog">{visits.slice(0, n).map(v => <div className="row" key={v.id}>

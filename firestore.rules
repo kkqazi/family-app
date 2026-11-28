@@ -33,7 +33,7 @@ service cloud.firestore {
         && request.resource.data.role == 'member'
         && (request.auth.uid in get(famPath()).data.admins
             || request.resource.data.code == get(/databases/$(db)/documents/families/main/private/invite).data.code);
-      allow update: if (signedIn() && uid == request.auth.uid && onlyChanges(['memberId', 'tokens', 'name', 'email', 'lastSeen'])) || isAdmin();
+      allow update: if (signedIn() && uid == request.auth.uid && onlyChanges(['memberId', 'tokens', 'name', 'email', 'lastSeen', 'locOn', 'locPrec', 'loc'])) || isAdmin();
       allow delete: if isAdmin() || (signedIn() && uid == request.auth.uid);
     }
 

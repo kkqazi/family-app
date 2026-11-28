@@ -4,6 +4,7 @@ import { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, arra
 import { auth, db, FAMILY } from './fb.js';
 import { api, apiJSON } from './api.js';
 import { uid, COLORS } from './util.js';
+import { currentLocation } from './location.js';
 
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
@@ -144,6 +145,16 @@ export function StoreProvider({ children }) {
       await setDoc(item('visits', id), { uid: u.uid, memberId: by, device, at: serverTimestamp() });
       await updateDoc(item('access', u.uid), { lastSeen: serverTimestamp() }).catch(() => {});
     },
+    /* ---- opt-in last location (only the person and admins can read it) ---- */
+    async shareLocation(prec) {
+      const u = auth.currentUser, loc = await currentLocation(prec);
+      await updateDoc(item('access', u.uid), { locOn: true, locPrec: prec, loc: { ...loc, at: serverTimestamp() } });
+    },
+    async refreshLocation(prec) {
+      const u = auth.currentUser, loc = await currentLocation(prec);
+      await updateDoc(item('access', u.uid), { loc: { ...loc, at: serverTimestamp() } });
+    },
+    stopLocation: () => updateDoc(item('access', auth.currentUser.uid), { locOn: false, loc: null }),
     /* ---- pictures ---- */
     async uploadImage(blob) { const r = await api('/api/photos', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob }); return r.url; },
     setPic: (memberId, url) => updateDoc(item('members', memberId), { pic: url }),

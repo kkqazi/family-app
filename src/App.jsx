@@ -28,7 +28,7 @@ function deviceName() {
 
 function Shell() {
   useExt();
-  const { me, members, events, family, actions } = useStore(); const { open } = useSheet();
+  const { me, members, events, family, actions, access } = useStore(); const { open } = useSheet();
   const [tab, setTab] = useState('home'); const [sub, setSub] = useState(''); const [plansView, setPlansView] = useState('events');
   const [, force] = useState(0); const refresh = () => force(x => x + 1);
   const places = useMemo(() => placesOf(members), [members]);
@@ -63,10 +63,11 @@ function Shell() {
       if (Date.now() - last < 15 * 60000) return;
       localStorage.setItem(k, String(Date.now()));
       actions.logVisit(deviceName()).catch(() => localStorage.removeItem(k));
+      if (access && access.locOn) actions.refreshLocation(access.locPrec || 'city').catch(() => {});
     };
     log(); document.addEventListener('visibilitychange', log);
     return () => document.removeEventListener('visibilitychange', log);
-  }, [me && me.id]);
+  }, [me && me.id, access && access.locOn]);
   // other screens can jump here, e.g. a holiday row opens its trip planner
   useEffect(() => {
     const h = e => go(e.detail.tab, e.detail.view);
