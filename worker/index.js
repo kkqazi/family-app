@@ -106,16 +106,34 @@ export function parseRss(xml, max = 8) {
   }
   return items;
 }
-async function news(place, ctx) {
-  const cache = caches.default, key = new Request('https://cache.family/news/' + encodeURIComponent(place.toLowerCase()));
-  const hit = await cache.match(key);
-  if (hit) return hit.json();
-  const ed = 'hl=en-GB&gl=GB&ceid=GB:en';
-  const get = async u => { const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 FamilyApp' } }); return r.ok ? parseRss(await r.text()) : []; };
-  let items = await get(`https://news.google.com/rss/headlines/section/geo/${encodeURIComponent(place)}?${ed}`).catch(() => []);
-  if (!items.length) items = await get(`https://news.google.com/rss/search?q=${encodeURIComponent(place + ' when:2d')}&${ed}`).catch(() => []);
-  const body = { items };
-  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(body), { headers: { 'cache-control': 'public, max-age=1800' } })));
+// Several free sources, tried in turn. Google sends EU/UK servers to a cookie-consent page,
+// so we pass the "consent answered" cookies; Bing News RSS is the backup.
+const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+const NEWS_SOURCES = place => {
+  const q = encodeURIComponent(place), ed = 'hl=en-GB&gl=GB&ceid=GB:en';
+  return [
+    ['google-search', `https://news.google.com/rss/search?q=${encodeURIComponent(place + ' when:3d')}&${ed}`],
+    ['google-geo', `https://news.google.com/rss/headlines/section/geo/${q}?${ed}`],
+    ['bing', `https://www.bing.com/news/search?q=${q}&format=rss&setlang=en-GB`],
+  ];
+};
+async function fetchFeed(u) {
+  const r = await fetch(u, { headers: { 'user-agent': UA, 'accept': 'application/rss+xml, application/xml, text/xml, */*', 'accept-language': 'en-GB,en;q=0.9', 'cookie': 'CONSENT=YES+cb; SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg' }, redirect: 'follow' });
+  const text = r.ok ? await r.text() : '';
+  return { status: r.status, final: r.url, items: text ? parseRss(text) : [] };
+}
+async function news(place, ctx, debug) {
+  const cache = caches.default, key = new Request('https://cache.family/news2/' + encodeURIComponent(place.toLowerCase()));
+  if (!debug) { const hit = await cache.match(key); if (hit) return hit.json(); }
+  let items = [], tried = [];
+  for (const [name, u] of NEWS_SOURCES(place)) {
+    try { const f = await fetchFeed(u); tried.push({ name, status: f.status, n: f.items.length, final: f.final.slice(0, 80) }); items = f.items; }
+    catch (e) { tried.push({ name, error: String(e).slice(0, 120) }); }
+    if (items.length) break;
+  }
+  items.sort((a, b) => b.d - a.d);
+  const body = debug ? { items, tried } : { items };
+  if (items.length) ctx.waitUntil(cache.put(key, new Response(JSON.stringify({ items }), { headers: { 'cache-control': 'public, max-age=1800' } })));
   return body;
 }
 
@@ -157,6 +175,11 @@ async function api(req, env, ctx, url) {
     const o = await env.BUCKET.get('photos/' + mm[1] + '.jpg');
     if (!o) return new Response('Not found', { status: 404 });
     return new Response(o.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable' } });
+  }
+  // public health check for the news sources (fixed place, no family data)
+  if (p === '/api/news-check' && m === 'GET') {
+    const r = await news('Milton Keynes', ctx, true);
+    return json({ ok: r.items.length > 0, count: r.items.length, tried: r.tried, first: r.items[0]?.t || null });
   }
   if (p === '/api/config' && m === 'GET') {
     const k = await vapid(env, url.origin);

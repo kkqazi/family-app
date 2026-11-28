@@ -88,7 +88,7 @@ export function searchCity(q) {
 
 export function loadNews(place) {
   const c = cache.news[place];
-  if (c && Date.now() - c.at < 30 * 60000) return;
+  if (c && Date.now() - c.at < (c.items.length ? 30 * 60000 : 60000)) return;
   once('news' + place, () => api('/api/news?place=' + encodeURIComponent(place)).then(r => { cache.news[place] = { at: Date.now(), items: (r && r.items) || [] }; changed(); })
     .catch(() => { cache.news[place] = { at: Date.now() - 25 * 60000, items: [], error: true }; changed(); }));
 }
