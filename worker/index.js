@@ -99,7 +99,7 @@ export function parseRss(xml, max = 8) {
   const items = []; const re = /<item>([\s\S]*?)<\/item>/g; let m;
   while ((m = re.exec(xml)) && items.length < max) {
     const get = tag => { const r = m[1].match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`)); return r ? decode(r[1]) : ''; };
-    const src = get('source'); let t = get('title');
+    const src = get('source') || get('News:Source'); let t = get('title');
     if (src && t.endsWith(' - ' + src)) t = t.slice(0, -(src.length + 3));
     const d = Date.parse(get('pubDate'));
     items.push({ t, s: src, l: get('link'), d: isNaN(d) ? 0 : d });
@@ -107,18 +107,18 @@ export function parseRss(xml, max = 8) {
   return items;
 }
 // Several free sources, tried in turn. Google sends EU/UK servers to a cookie-consent page,
-// so we pass the "consent answered" cookies; Bing News RSS is the backup.
+// and returns 503 to Cloudflare servers, so Bing News RSS is first and Google is the backup.
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 const NEWS_SOURCES = place => {
   const q = encodeURIComponent(place), ed = 'hl=en-GB&gl=GB&ceid=GB:en';
   return [
+    ['bing', `https://www.bing.com/news/search?q=${q}&format=rss&setlang=en-GB`],
     ['google-search', `https://news.google.com/rss/search?q=${encodeURIComponent(place + ' when:3d')}&${ed}`],
     ['google-geo', `https://news.google.com/rss/headlines/section/geo/${q}?${ed}`],
-    ['bing', `https://www.bing.com/news/search?q=${q}&format=rss&setlang=en-GB`],
   ];
 };
 async function fetchFeed(u) {
-  const r = await fetch(u, { headers: { 'user-agent': UA, 'accept': 'application/rss+xml, application/xml, text/xml, */*', 'accept-language': 'en-GB,en;q=0.9', 'cookie': 'CONSENT=YES+cb; SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg' }, redirect: 'follow' });
+  const r = await fetch(u, { signal: AbortSignal.timeout(6000), headers: { 'user-agent': UA, 'accept': 'application/rss+xml, application/xml, text/xml, */*', 'accept-language': 'en-GB,en;q=0.9', 'cookie': 'CONSENT=YES+cb; SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg' }, redirect: 'follow' });
   const text = r.ok ? await r.text() : '';
   return { status: r.status, final: r.url, items: text ? parseRss(text) : [] };
 }
@@ -178,7 +178,7 @@ async function api(req, env, ctx, url) {
   }
   // public health check for the news sources (fixed place, no family data)
   if (p === '/api/news-check' && m === 'GET') {
-    const r = await news('Milton Keynes', ctx, true);
+    const r = await news((url.searchParams.get('place') || 'Milton Keynes').slice(0, 60), ctx, true);
     return json({ ok: r.items.length > 0, count: r.items.length, tried: r.tried, first: r.items[0]?.t || null });
   }
   if (p === '/api/config' && m === 'GET') {
