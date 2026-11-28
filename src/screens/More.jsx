@@ -35,7 +35,7 @@ function News({ places }) {
       {c && c.items.map((n, i) => <a key={i} href={n.l} target="_blank" rel="noopener"><b>{n.t}</b><span className="sm muted">{n.s}{n.d ? ' · ' + ago(n.d) : ''}</span></a>)}
       {c && !c.items.length && <Empty>{c.error ? 'News is not available right now.' : 'No headlines found'}</Empty>}
     </Card>
-    <div className="sm muted" style={{ marginTop: 8 }}>From Google News. Tapping opens the original article.</div>
+    <div className="sm muted" style={{ marginTop: 8 }}>From Bing News. Tapping opens the original article.</div>
   </>;
 }
 
