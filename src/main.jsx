@@ -10,13 +10,15 @@ createRoot(document.getElementById('root')).render(
 );
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then(reg => {
-      // pick up new versions automatically
-      reg.addEventListener('updatefound', () => {
-        const w = reg.installing;
-        if (w) w.addEventListener('statechange', () => { if (w.state === 'activated' && navigator.serviceWorker.controller) window.location.reload(); });
-      });
-    }).catch(() => {});
-  });
+  // Pick up new versions quickly: check on start and every time the app comes back to the screen,
+  // and reload once when a new version takes over.
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloading && window.__famHadController) { reloading = true; window.location.reload(); } });
+  window.__famHadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(reg => {
+    window.__famSW = reg;
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    setInterval(check, 30 * 60000);
+  }).catch(() => {});
 }

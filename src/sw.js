@@ -4,6 +4,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 
 self.skipWaiting();
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();

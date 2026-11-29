@@ -139,6 +139,7 @@ function Settings({ refresh }) {
       <Card title="👤 You">
         <div className="row"><Avatar m={me} /><div className="grow"><div className="nm">{me ? me.name : '—'}</div><div className="ds">{user.email}</div></div><button className="btn sm ghost" onClick={() => signOut(auth)}>Sign out</button></div>
         {me && <PicEditor member={me} />}
+        <AppVersion />
         <div className="sm muted" style={{ marginTop: 10 }}>🔒 Family admins can see when you joined and when you open the app (and your location, only if you turn that on below).</div>
       </Card>
       <PushCard />
@@ -173,6 +174,25 @@ function Settings({ refresh }) {
       {isAdmin && <ActivityLog all={all} visits={visits || []} members={members} stamp={stamp} />}
     </div>
   </>;
+}
+
+// Shows which version this device is running, and fetches the newest one on request
+function AppVersion() {
+  const toast = useToast(); const [busy, setBusy] = useState(false);
+  const d = new Date(__BUILD__), z = n => String(n).padStart(2, '0');
+  const label = `${z(d.getDate())}-${z(d.getMonth() + 1)}-${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`;
+  async function update() {
+    setBusy(true);
+    try {
+      const reg = window.__famSW || (navigator.serviceWorker && await navigator.serviceWorker.getRegistration());
+      if (reg) await reg.update();
+      const h = await fetch('/?v=' + Date.now(), { cache: 'no-store' }).then(r => r.text());
+      const live = (h.match(/assets\/index-[^"]+\.js/) || [''])[0], mine = [...document.scripts].map(x => x.src).find(x => /assets\/index-/.test(x)) || '';
+      if (live && !mine.endsWith(live)) { toast('Updating…'); setTimeout(() => location.reload(), 800); }
+      else { toast('You have the latest version'); setBusy(false); }
+    } catch (e) { toast('Could not check — are you online?'); setBusy(false); }
+  }
+  return <div className="sm muted" style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10 }}>App version {label}<button className="btn sm link" disabled={busy} onClick={update}>{busy ? 'Checking…' : 'Check for updates'}</button></div>;
 }
 
 function HubSetup({ onHub }) {
