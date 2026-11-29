@@ -1,9 +1,9 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, arrayUnion, arrayRemove, serverTimestamp, query, orderBy, limit } from 'firebase/firestore';
 import { auth, db, FAMILY } from './fb.js';
 import { api, apiJSON } from './api.js';
-import { uid, COLORS } from './util.js';
+import { uid, COLORS, first } from './util.js';
 import { currentLocation } from './location.js';
 
 const Ctx = createContext(null);
@@ -58,6 +58,7 @@ export function StoreProvider({ children }) {
   const me = useMemo(() => access && data.members.find(m => m.id === access.memberId) || null, [access, data.members]);
   const isAdmin = !!(user && family && (family.admins || []).includes(user.uid));
   const by = me ? me.id : '';
+  const live = useRef(data); live.current = data;
 
   const actions = useMemo(() => ({
     /* ---- first-time family creation (becomes admin) ---- */
@@ -144,6 +145,20 @@ export function StoreProvider({ children }) {
       const id = uid();
       await setDoc(item('visits', id), { uid: u.uid, memberId: by, device, at: serverTimestamp() });
       await updateDoc(item('access', u.uid), { lastSeen: serverTimestamp() }).catch(() => {});
+    },
+    /* ---- one-tap import of a ready-made itinerary (no per-item notifications) ---- */
+    async importTrip(b, targetId) {
+      const { members, events } = live.current;
+      const byName = n => { const m = members.find(x => first(x.name).toLowerCase() === String(n).toLowerCase()); return m ? m.id : ''; };
+      let id = targetId;
+      if (!id) id = await this.saveEvent({ type: b.event.type, title: b.event.title, start: b.event.start, end: b.event.end, place: b.event.place, notes: b.event.note || '', who: b.event.who.map(byName).filter(Boolean) });
+      else { const e = events.find(x => x.id === id); const who = [...new Set([...(e && e.who || []), ...b.event.who.map(byName).filter(Boolean)])]; await updateDoc(item('events', id), { who, end: (e && e.end) || b.event.end }); }
+      const writes = [];
+      b.places.forEach((p, i) => writes.push(setDoc(item('tripItems', uid()), { trip: id, kind: 'place', title: p.title, note: p.note || '', link: p.link || '', addr: p.addr || '', cat: p.cat || 'other', day: p.day || '', time: p.time || '', pic: '', color: '', votes: [], done: false, by, src: b.id, createdAt: serverTimestamp() })));
+      b.notes.forEach(n => writes.push(setDoc(item('tripItems', uid()), { trip: id, kind: 'note', title: n.title || '', note: n.note || '', link: '', cat: '', day: '', time: '', pic: '', color: n.color || '', votes: [], done: false, by, src: b.id, createdAt: serverTimestamp() })));
+      b.todos.forEach(t => writes.push(setDoc(item('todos', uid()), { title: t.title, note: t.note || '', list: t.list || 'travel', assignee: t.assignee ? byName(t.assignee) : '', due: t.due || '', link: t.link || '', linkTitle: '', linkImg: '', pic: '', done: false, doneBy: '', doneAt: null, by, src: b.id, createdAt: serverTimestamp() })));
+      await Promise.all(writes);
+      return id;
     },
     /* ---- shared to-do list ---- */
     async addTodo(d) {

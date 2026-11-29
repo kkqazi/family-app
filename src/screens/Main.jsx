@@ -3,7 +3,7 @@ import { useStore } from '../store.jsx';
 import { Avatar, Card, Empty, useSheet, useToast, useTick } from '../ui.jsx';
 import { MemberForm, EventForm } from './forms.jsx';
 import { BirthdayRow, EventRow, Slot, Post, PrayerCard, MoneyCard } from './blocks.jsx';
-import TripPage from './Trip.jsx';
+import TripPage, { ImportCard } from './Trip.jsx';
 import { TodoRow, TodoForm } from './Todo.jsx';
 import { resize, greeting, first, nextBirthday, myToday, callWindows, flag, timeIn, temp, tsMs, prefs, baseCurrency, ago, dmy, isStandalone, isIOS } from '../util.js';
 import { wxFor, wxIcon } from '../ext.js';
@@ -99,6 +99,7 @@ export function Plans({ view, setView }) {
       <Card>{bds.map(b => <BirthdayRow key={b.m.id} b={b} />)}{!bds.length && <Empty>No birthdays yet</Empty>}</Card>
       {miss.length > 0 && <Card title="Missing birthdays" style={{ marginTop: 14 }}>{miss.map(m => <div className="row" key={m.id}><Avatar m={m} /><div className="grow nm">{m.name}</div><button className="btn sm ghost" onClick={() => open(<MemberForm member={m} />)}>Add</button></div>)}</Card>}
     </> : <>
+      <ImportCard />
       <Card>{up.map(e => <EventRow key={e.id} e={e} />)}{!up.length && <Empty>Nothing planned yet. Add a holiday, a visit, a wedding or Eid plans. Holidays and visits get their own planner for places, a day-by-day plan and an ideas board.</Empty>}</Card>
       {past.length > 0 && <Card title="Recent" style={{ marginTop: 14, opacity: .8 }}>{past.map(e => <EventRow key={e.id} e={e} />)}</Card>}
     </>}

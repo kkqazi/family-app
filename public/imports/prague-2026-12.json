@@ -1,0 +1,429 @@
+{
+ "id": "prague-2026-12",
+ "name": "Prague at Christmas + a day in Dresden",
+ "event": {
+  "title": "Prague at Christmas + Dresden",
+  "type": "holiday",
+  "start": "2026-12-05",
+  "end": "2026-12-08",
+  "place": "Prague",
+  "note": "Vincanto Apartments, Klimentská 40 · Ref PTVM4R · W9 2602 out, W9 2601 back.",
+  "who": [
+   "Khurram",
+   "Sana",
+   "Eli"
+  ],
+  "match": "prague"
+ },
+ "places": [
+  {
+   "day": "2026-12-05",
+   "time": "16:20",
+   "title": "Land at Václav Havel Airport (PRG)",
+   "cat": "travel",
+   "note": "W9 2602 lands 16:20. Order Bolt (~CZK 450–700, 25–40 min). Ignore drivers touting “taxi to centre”. Backup: Airport Express (AE) bus to the main station, then a short Bolt.",
+   "addr": "Václav Havel Airport Prague Terminal 1"
+  },
+  {
+   "day": "2026-12-05",
+   "time": "17:30",
+   "title": "Check in · Vincanto Apartments",
+   "cat": "stay",
+   "note": "Klimentská 40 · check-in from 14:30 · Ref PTVM4R. Layer up for the evening.",
+   "addr": "Klimentská 40, Praha 1"
+  },
+  {
+   "day": "2026-12-05",
+   "time": "18:15",
+   "title": "Old Town Square · St Nicholas Eve + Christmas market",
+   "cat": "sight",
+   "note": "St Nicholas, an angel and a devil hand sweets to children (roughly 17:00–20:00). Some devils are scary — stay at the edges if Eli is nervous. ~15 min walk via Dlouhá.",
+   "addr": "Old Town Square, Prague"
+  },
+  {
+   "day": "2026-12-05",
+   "time": "19:15",
+   "title": "Dinner at the market stalls",
+   "cat": "food",
+   "note": "Langoš, potato spirals, roasted chestnuts, hot chocolate. Many stalls sell pork — check first.",
+   "addr": "Old Town Square, Prague"
+  },
+  {
+   "day": "2026-12-05",
+   "time": "19:45",
+   "title": "Grocery run · Albert, Palladium (floor −2)",
+   "cat": "shop",
+   "note": "Open 07:00–22:00. Breakfast for 3 mornings, Sunday train picnic, snacks. Entrance B, floor −2. Then early night.",
+   "addr": "Palladium, náměstí Republiky 1, Praha"
+  },
+  {
+   "day": "2026-12-06",
+   "time": "07:30",
+   "title": "Breakfast in the apartment · pack a train picnic",
+   "cat": "stay",
+   "note": "Sandwiches, fruit, snacks, drinks, colouring book for Eli. Passports in the day bag.",
+   "addr": "Klimentská 40, Praha 1"
+  },
+  {
+   "day": "2026-12-06",
+   "time": "08:15",
+   "title": "Praha hlavní nádraží → train to Dresden Hbf",
+   "cat": "travel",
+   "note": "Bolt to the main station (leave ~08:00). Direct train ~2h05–2h40 — book exact times on int.bahn.de. Window seats for the Elbe valley. Get off at Dresden Hbf, not Neustadt.",
+   "addr": "Praha hlavní nádraží"
+  },
+  {
+   "day": "2026-12-06",
+   "time": "10:45",
+   "title": "Striezelmarkt on the Altmarkt",
+   "cat": "sight",
+   "note": "~12 min walk up Prager Straße. Open 10:00–21:00. Giant Christmas pyramid, wood-carved toys, Dresdner Stollen. Many sausage stalls are pork. Expect Sunday crowds.",
+   "addr": "Striezelmarkt, Altmarkt, Dresden"
+  },
+  {
+   "day": "2026-12-06",
+   "time": "12:30",
+   "title": "Lunch at the market or a café nearby",
+   "cat": "food",
+   "note": "Warm up indoors before the afternoon walk. Euros or card in Germany.",
+   "addr": "Altmarkt, Dresden"
+  },
+  {
+   "day": "2026-12-06",
+   "time": "13:15",
+   "title": "Frauenkirche & Fürstenzug mural",
+   "cat": "sight",
+   "note": "Rebuilt Church of Our Lady, then the 100 m porcelain “Procession of Princes” on Augustusstraße — spot horses and knights with Eli.",
+   "addr": "Frauenkirche, Dresden"
+  },
+  {
+   "day": "2026-12-06",
+   "time": "14:00",
+   "title": "Brühl's Terrace → Zwinger & Semperoper",
+   "cat": "sight",
+   "note": "Riverside promenade (gentler slope for the pushchair), then the free Zwinger courtyard and the opera house exterior.",
+   "addr": "Zwinger, Dresden"
+  },
+  {
+   "day": "2026-12-06",
+   "time": "15:30",
+   "title": "Back to the Altmarkt as the lights come on",
+   "cat": "sight",
+   "note": "Dark from ~16:00 — the market at its best. Hot chocolate, last treats. Leave 30 min before your train.",
+   "addr": "Altmarkt, Dresden"
+  },
+  {
+   "day": "2026-12-06",
+   "time": "16:30",
+   "title": "Dresden Hbf → train back to Prague",
+   "cat": "travel",
+   "note": "Lidl inside the station is open Sun 08:00–21:00 for train snacks (most German shops close on Sundays). Arrive Prague ~19:00, Bolt to the apartment.",
+   "addr": "Dresden Hauptbahnhof"
+  },
+  {
+   "day": "2026-12-06",
+   "time": "19:15",
+   "title": "Dinner · Anatolia Grill (halal) or eat in",
+   "cat": "food",
+   "note": "Turkish grill listed as fully halal, no alcohol — doner, grills, baklava. A few minutes from the apartment. Hours listed 08:00–00:00 (verify).",
+   "addr": "Anatolia Grill, Na Poříčí 36, Praha"
+  },
+  {
+   "day": "2026-12-07",
+   "time": "08:00",
+   "title": "Breakfast in · or Café Imperial (~4 min walk)",
+   "cat": "food",
+   "note": "Saves money to eat in; Café Imperial is a grand tiled café if you want a treat.",
+   "addr": "Café Imperial, Prague"
+  },
+  {
+   "day": "2026-12-07",
+   "time": "09:00",
+   "title": "Jewish Quarter (Josefov)",
+   "cat": "sight",
+   "note": "Combined ticket; under-6s free. Open 09:00–16:30 in winter (closed Saturdays). Men need a head covering. Pick 2–3: Spanish Synagogue, Pinkas Synagogue, Old Jewish Cemetery (paths narrow — carry Eli or fold the pushchair).",
+   "addr": "Spanish Synagogue, Vězeňská 1, Praha"
+  },
+  {
+   "day": "2026-12-07",
+   "time": "10:45",
+   "title": "Astronomical Clock · 11:00 show",
+   "cat": "kids",
+   "note": "Apostles appear on the hour — be there by 10:55. Old Town Hall Tower has a lift for the view over the market.",
+   "addr": "Prague Astronomical Clock"
+  },
+  {
+   "day": "2026-12-07",
+   "time": "12:00",
+   "title": "Lunch · Lokál Dlouhááá",
+   "cat": "food",
+   "note": "Book ahead. Svíčková or guláš; smažený sýr (fried cheese) for Eli.",
+   "addr": "Lokál Dlouhááá, Dlouhá 33, Praha"
+  },
+  {
+   "day": "2026-12-07",
+   "time": "13:30",
+   "title": "Charles Bridge → Malá Strana",
+   "cat": "sight",
+   "note": "Via Karlova (busy, cobbled — hand on the pushchair and bags). Cross the bridge, then Mostecká → Karmelitská → Újezd.",
+   "addr": "Charles Bridge, Prague"
+  },
+  {
+   "day": "2026-12-07",
+   "time": "14:15",
+   "title": "Petřín funicular up the hill",
+   "cat": "kids",
+   "note": "Lower station on Újezd. Normal transport tickets; under-6s free. Stay on to the top station.",
+   "addr": "Lanová dráha Petřín, Újezd, Praha"
+  },
+  {
+   "day": "2026-12-07",
+   "time": "14:30",
+   "title": "Petřín Tower + Mirror Maze · sunset ~16:00",
+   "cat": "kids",
+   "note": "Winter hours 10:00–18:00. Family combi ~600 CZK (verify). The maze is Eli's headline; the tower has the best sunset view.",
+   "addr": "Petřín Lookout Tower, Prague"
+  },
+  {
+   "day": "2026-12-07",
+   "time": "16:15",
+   "title": "Funicular down → Bolt to the apartment · rest",
+   "cat": "stay",
+   "note": "Don't walk down — hill paths can be icy after dark.",
+   "addr": "Klimentská 40, Praha 1"
+  },
+  {
+   "day": "2026-12-07",
+   "time": "18:00",
+   "title": "Wenceslas Square Christmas market",
+   "cat": "sight",
+   "note": "~15 min walk via Republic Square's smaller market and Na Příkopě.",
+   "addr": "Wenceslas Square, Prague"
+  },
+  {
+   "day": "2026-12-07",
+   "time": "18:45",
+   "title": "Dinner · Café Louvre (first floor)",
+   "cat": "food",
+   "note": "Book ahead. Grand old café, Czech classics and cakes. Bolt home. Do the Wizz online check-in tonight.",
+   "addr": "Café Louvre, Národní 22, Praha"
+  },
+  {
+   "day": "2026-12-08",
+   "time": "08:00",
+   "title": "Breakfast, pack, check out (~08:30)",
+   "cat": "stay",
+   "note": "Check-out by 11:00. Castle has security checks — cabin bags should be fine, or ask the apartment to hold them.",
+   "addr": "Klimentská 40, Praha 1"
+  },
+  {
+   "day": "2026-12-08",
+   "time": "09:00",
+   "title": "Prague Castle · Main Circuit",
+   "cat": "sight",
+   "note": "Bolt to the north entrance (U Prašného mostu, flatter). St Vitus Cathedral, Old Royal Palace, St George's Basilica, Golden Lane. Adult 450 CZK, under-6s free. Allow ~2 hrs. Avoid the Old Castle Steps.",
+   "addr": "Pražský hrad – U Prašného mostu, Praha"
+  },
+  {
+   "day": "2026-12-08",
+   "time": "11:15",
+   "title": "Walk down Nerudova Street to Malá Strana",
+   "cat": "sight",
+   "note": "Old house signs (the Two Suns, the Golden Horseshoe) and the St Nicholas Church dome.",
+   "addr": "Nerudova, Praha"
+  },
+  {
+   "day": "2026-12-08",
+   "time": "12:00",
+   "title": "Farewell lunch · Lokál U Bílé kuželky",
+   "cat": "food",
+   "note": "On Míšeňská near the bridge towers. Try kulajda and bramboráky.",
+   "addr": "Lokál U Bílé kuželky, Míšeňská, Praha"
+  },
+  {
+   "day": "2026-12-08",
+   "time": "13:30",
+   "title": "Bolt → airport · W9 2601 departs 17:00",
+   "cat": "travel",
+   "note": "~25–35 min to Terminal 1. Cabin bags only — straight to security and passport control. Lands Luton 18:10 UK time.",
+   "addr": "Václav Havel Airport Prague Terminal 1"
+  },
+  {
+   "day": "",
+   "time": "",
+   "title": "Maitrea (vegetarian Czech)",
+   "cat": "food",
+   "note": "Swap-in: vegetarian Czech classics — pork-free by default. Old Town.",
+   "addr": "Maitrea, Prague"
+  },
+  {
+   "day": "",
+   "time": "",
+   "title": "U Pinkasů",
+   "cat": "food",
+   "note": "Swap-in: historic pub near Wenceslas Square — svíčková and goulash.",
+   "addr": "U Pinkasů, Prague"
+  },
+  {
+   "day": "",
+   "time": "",
+   "title": "Republic Square Christmas market",
+   "cat": "sight",
+   "note": "Smaller market ~10 min from the apartment. ~10:00–22:00.",
+   "addr": "náměstí Republiky, Praha"
+  },
+  {
+   "day": "",
+   "time": "",
+   "title": "Billa · V Celnici",
+   "cat": "shop",
+   "note": "Late-night backup next to Palladium. Mon–Sat 07:00–23:00, Sun 08:00–23:00 (verify).",
+   "addr": "Billa, V Celnici 1031/4, Praha"
+  },
+  {
+   "day": "",
+   "time": "",
+   "title": "Penny · Revoluční",
+   "cat": "shop",
+   "note": "Usually the cheapest chain in central Prague; smaller range. Hours not confirmed.",
+   "addr": "Penny, Revoluční 724/7, Praha"
+  },
+  {
+   "day": "",
+   "time": "",
+   "title": "Halal Meat (butcher/grocery), Žižkov",
+   "cat": "food",
+   "note": "Only worth the trip to cook halal meat in the apartment. Listed daily 09:00–19:00 (verify). ~25–30 min walk or Bolt.",
+   "addr": "Bořivojova 76, Praha"
+  },
+  {
+   "day": "",
+   "time": "",
+   "title": "Plan B · Kutná Hora day trip",
+   "cat": "travel",
+   "note": "Shorter day: ~1 hr train from the main station. St Barbara's Cathedral and old town. The Sedlec Ossuary is decorated with human bones — decide in advance if it's right for Eli.",
+   "addr": "Kutná Hora"
+  }
+ ],
+ "notes": [
+  {
+   "title": "✈️ Flights & apartment",
+   "note": "Out: W9 2602 · Sat 05-12 · Luton 13:20 → Prague 16:20\nBack: W9 2601 · Tue 08-12 · Prague 17:00 → Luton 18:10\nVincanto Apartments, Klimentská 40, Prague 1 · Ref PTVM4R\nCheck-in from 14:30 · check-out by 11:00\nPrague & Dresden = UK + 1 hr · cabin bags only",
+   "color": "#DCEBFF"
+  },
+  {
+   "title": "🚆 Why Dresden is on Sunday",
+   "note": "Berlin–Prague trains (the ones via Dresden) are cancelled on Mondays until 12-12-2026 for trackwork. Eli rides free (under 6). Carry passports. Plan B: Kutná Hora (shorter day).",
+   "color": "#FFF3B0"
+  },
+  {
+   "title": "🛒 Grocery plan",
+   "note": "Sat ~19:45 · Albert (Palladium, floor −2): breakfast ×3, Sunday train picnic, water, snacks, tea/coffee\nSun · Lidl Dresden Hbf: train snacks (euros/card)\nSun evening: dinner in or Anatolia Grill (halal)\nMon evening: Albert/Billa top-up for Tue breakfast + airport snacks\nBring a foldable bag.",
+   "color": "#D8F1E4"
+  },
+  {
+   "title": "🏷 Czech label words",
+   "note": "Avoid/check: vepřové (pork) · šunka (ham) · slanina (bacon) · sádlo (lard) · želatina (gelatine) · salám, párky, klobása (sausages)\nSafe-looking: kuřecí (chicken) · hovězí (beef) — not halal unless labelled · ryba/tuňák (fish/tuna) · sýr (cheese) · vejce (eggs) · vegetariánské\nAsk: “bez vepřového?” (Prague) · “ohne Schweinefleisch?” (Dresden)",
+   "color": "#FDE2E4"
+  },
+  {
+   "title": "🧥 What to wear (typical, not a forecast)",
+   "note": "Prague ~4°C by day, −1°C at night; Dresden ~2–3°C / −2°C; damp, often foggy.\nEli full kit: HEATTECH top + leggings, fleece, padded coat, hat, snood, clipped mittens, snow boots + footmuff and rain cover. Hand warmers for adults only.\nCheck the real 7-day forecast and adjust.",
+   "color": "#EDE3FF"
+  },
+  {
+   "title": "🎄 Christmas markets",
+   "note": "Old Town Square & Wenceslas Square: 28-11-2026 → 06-01-2027, 10:00–22:00\nRepublic Square: ~25-11 → 24-12, ~10:00–22:00\nStriezelmarkt Dresden: 25-11 → 24-12-2026, 10:00–21:00",
+   "color": "#FFE6C9"
+  },
+  {
+   "title": "🍽 What to order",
+   "note": "Low pork risk: svíčková (confirm), smažený sýr, kulajda, Dresdner Stollen, medovník, langoš, trdelník\nAsk: guláš, bramboráky (sometimes fried in lard)\nAvoid: koleno, Bratwurst, market ham\nAvoid restaurants right on Old Town Square or by Charles Bridge — same food, higher prices.",
+   "color": "#D8F1E4"
+  },
+  {
+   "title": "💷 Budget (approx.)",
+   "note": "Prague ↔ Dresden train: ~£55+ return for two (check)\nCastle Main Circuit: 2 × 450 CZK\nJewish Museum: ~550 CZK per adult (verify)\nPetřín Tower + Mirror Maze: family 600 CZK\nPID transport: 30 min 36 CZK · 24 hrs 140 CZK; under-6s free\nBolt: check live prices in the app",
+   "color": "#FFF3B0"
+  },
+  {
+   "title": "ℹ️ Practical notes",
+   "note": "Sunset ~16:00 — sights in daylight, markets after dark.\nMoney: CZK in Prague, euro in Dresden; cards almost everywhere; avoid street exchange booths.\nChild car seats not guaranteed in Bolt.\nDobrý den (hello) · Děkuji (thank you) · Účet, prosím (the bill) · Danke.\nHours and prices change — re-check nearer the time.",
+   "color": "#DCEBFF"
+  }
+ ],
+ "todos": [
+  {
+   "title": "Book Prague → Dresden return train for Sun 06-12 (2 adults; Eli free)",
+   "due": "2026-11-15",
+   "assignee": "Khurram",
+   "note": "Aim out ~08:00–09:00, back ~16:00–17:30. Tick this off if it's already booked.",
+   "link": "https://int.bahn.de",
+   "list": "travel"
+  },
+  {
+   "title": "Buy Prague Castle Main Circuit tickets for Tue 08-12 (2 adults; under-6s free)",
+   "due": "2026-11-29",
+   "assignee": "Khurram",
+   "note": "",
+   "link": "https://www.hrad.cz",
+   "list": "travel"
+  },
+  {
+   "title": "Book Lokál Dlouhááá (Mon lunch) and Café Louvre (Mon dinner)",
+   "due": "2026-11-30",
+   "assignee": "Khurram",
+   "note": "",
+   "link": "",
+   "list": "travel"
+  },
+  {
+   "title": "Check the real 7-day forecast for Prague and Dresden; adjust layers",
+   "due": "2026-12-03",
+   "assignee": "Khurram",
+   "note": "Final check Thu 03-12.",
+   "link": "",
+   "list": "travel"
+  },
+  {
+   "title": "Install Bolt and the PID Lítačka app",
+   "due": "2026-12-04",
+   "assignee": "Khurram",
+   "note": "",
+   "link": "",
+   "list": "travel"
+  },
+  {
+   "title": "Download offline Google Maps for central Prague and Dresden",
+   "due": "2026-12-04",
+   "assignee": "Khurram",
+   "note": "Google Maps → profile picture → Offline maps → Select your own map.",
+   "link": "",
+   "list": "travel"
+  },
+  {
+   "title": "Pack passports in day bags for Dresden; pushchair footmuff + rain cover",
+   "due": "2026-12-04",
+   "assignee": "",
+   "note": "Khurram / Sana",
+   "link": "",
+   "list": "travel"
+  },
+  {
+   "title": "Prepare Eli for the St Nicholas devils (it's a game — good children get sweets)",
+   "due": "2026-12-05",
+   "assignee": "",
+   "note": "Khurram / Sana",
+   "link": "",
+   "list": "travel"
+  },
+  {
+   "title": "Wizz online check-in for W9 2601 — all three passengers",
+   "due": "2026-12-07",
+   "assignee": "Khurram",
+   "note": "Closes 3 hrs before departure — hard stop 14:00 Tue 08-12.",
+   "link": "",
+   "list": "travel"
+  }
+ ]
+}

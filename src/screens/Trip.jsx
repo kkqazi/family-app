@@ -25,11 +25,11 @@ function tripDays(e) {
 const dayLabel = (iso, days) => { const i = days.indexOf(iso); return (i >= 0 ? 'Day ' + (i + 1) + ' · ' : '') + DAYS[parseISO(iso).getDay()].slice(0, 3) + ' ' + dmy(iso); };
 const isUrl = s => /^https?:\/\/\S+$/i.test(String(s || '').trim());
 const mapsSearch = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
-export function placeMap(t, trip) { return isUrl(t.link) && /google\.[^/]+\/maps|goo\.gl\/maps|maps\.app\.goo\.gl/.test(t.link) ? t.link : mapsSearch(t.title + (trip && trip.place ? ', ' + trip.place : '')); }
+const where = (t, trip) => t.addr || (t.title + (trip && trip.place ? ', ' + trip.place : ''));
+export function placeMap(t, trip) { return isUrl(t.link) && /google\.[^/]+\/maps|goo\.gl\/maps|maps\.app\.goo\.gl/.test(t.link) ? t.link : mapsSearch(where(t, trip)); }
 // Google Maps directions link: first stop → last stop, the rest as waypoints (Google allows up to 9 in a link; fewer on some phones)
 function dayRoute(list, trip) {
-  const q = t => t.title + (trip.place ? ', ' + trip.place : '');
-  const stops = list.map(q); if (stops.length < 2) return null;
+  const stops = list.map(t => where(t, trip)).filter((x, i, a) => i === 0 || x !== a[i - 1]); if (stops.length < 2) return null;
   const mid = stops.slice(1, -1).slice(0, 9);
   return 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(stops[0]) + '&destination=' + encodeURIComponent(stops[stops.length - 1]) + (mid.length ? '&waypoints=' + encodeURIComponent(mid.join('|')) : '');
 }
@@ -204,5 +204,57 @@ function NoteForm({ trip }) {
     <label className="l">Photo (optional)</label>
     <label className="btn sm ghost">{file ? '✓ ' + file.name.slice(0, 24) : 'Choose a photo'}<input type="file" accept="image/*" hidden onChange={e => setFile(e.target.files && e.target.files[0])} /></label>
     <div className="acts"><button className="btn ghost" onClick={close}>Cancel</button><button className="btn" onClick={save} disabled={busy}>{busy ? 'Adding…' : 'Add'}</button></div>
+  </div>;
+}
+
+/* ---------------- ready-made itineraries (prepared by Claude, imported with one tap) ---------------- */
+export function ImportCard() {
+  const { isAdmin, tripItems } = useStore(); const { open } = useSheet();
+  const [list, setList] = React.useState([]);
+  React.useEffect(() => { if (!isAdmin) return; fetch('/imports/index.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).then(setList).catch(() => {}); }, [isAdmin]);
+  const fresh = list.filter(b => !tripItems.some(t => t.src === b.id) && (b.end || b.start) >= myToday());
+  if (!isAdmin || !fresh.length) return null;
+  return <div className="card" style={{ marginBottom: 14, background: '#F2FAF8', border: '1px solid #CBE7E1' }}>
+    {fresh.map(b => <div className="row" key={b.id} style={{ border: 0 }}>
+      <span className="av ic" style={{ width: 40, height: 40, fontSize: 22 }}>📥</span>
+      <div className="grow"><div className="nm">Ready-made itinerary</div><div className="ds">{b.name} · {dmy(b.start)} → {dmy(b.end)}</div></div>
+      <button className="btn sm" onClick={() => open(<ImportSheet meta={b} />)}>Add</button>
+    </div>)}
+    <div className="sm muted" style={{ paddingLeft: 52 }}>Only admins see this.</div>
+  </div>;
+}
+
+function ImportSheet({ meta }) {
+  const { events, actions } = useStore(); const { close } = useSheet(); const toast = useToast();
+  const [b, setB] = React.useState(null); const [busy, setBusy] = React.useState(false); const [target, setTarget] = React.useState('new');
+  React.useEffect(() => { fetch(meta.file, { cache: 'no-store' }).then(r => r.json()).then(x => {
+    setB(x);
+    const m = events.find(e => isTrip(e) && e.start === x.event.start) || events.find(e => isTrip(e) && (e.title + ' ' + (e.place || '')).toLowerCase().includes(x.event.match || '~'));
+    if (m) setTarget(m.id);
+  }).catch(() => toast('Could not load the itinerary')); }, []);
+  if (!b) return <div className="center" style={{ minHeight: 160 }}><div className="spin" /></div>;
+  const trips = events.filter(isTrip);
+  const days = [...new Set(b.places.filter(p => p.day).map(p => p.day))];
+  async function go() {
+    setBusy(true);
+    try { const id = await actions.importTrip(b, target === 'new' ? null : target); close(); toast('Added — the family can see the plan'); openTrip(id); }
+    catch (e) { toast('Could not import — ' + (e.code || e.message || 'try again')); setBusy(false); }
+  }
+  return <div>
+    <h2>📥 {b.name}</h2>
+    <div className="muted sm">{dmy(b.event.start)} → {dmy(b.event.end)} · {b.event.who.join(', ')}</div>
+    <table className="tbl" style={{ marginTop: 10 }}><tbody>
+      <tr><td>🗺 Places on the day plan</td><td style={{ textAlign: 'right' }}><b>{b.places.filter(p => p.day).length}</b> over {days.length} days</td></tr>
+      <tr><td>💡 Swap-ins & backups</td><td style={{ textAlign: 'right' }}><b>{b.places.filter(p => !p.day).length}</b></td></tr>
+      <tr><td>📝 Board notes</td><td style={{ textAlign: 'right' }}><b>{b.notes.length}</b></td></tr>
+      <tr><td>✅ To-dos (Travel list)</td><td style={{ textAlign: 'right' }}><b>{b.todos.length}</b></td></tr>
+    </tbody></table>
+    <label className="l">Add it to</label>
+    <select className="f" value={target} onChange={e => setTarget(e.target.value)}>
+      <option value="new">A new holiday: “{b.event.title}”</option>
+      {trips.map(e => <option key={e.id} value={e.id}>Existing: {e.title} ({dmy(e.start)})</option>)}
+    </select>
+    <div className="sm muted" style={{ marginTop: 8 }}>Everything goes in quietly — the family gets one notification for the trip, not one per item. You can edit or delete anything afterwards.</div>
+    <div className="acts"><button className="btn ghost" onClick={close}>Cancel</button><button className="btn" onClick={go} disabled={busy}>{busy ? 'Adding…' : 'Add to Family'}</button></div>
   </div>;
 }
