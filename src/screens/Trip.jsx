@@ -209,25 +209,51 @@ function NoteForm({ trip }) {
 
 /* ---------------- ready-made itineraries (prepared by Claude, imported with one tap) ---------------- */
 export function ImportCard() {
-  const { isAdmin, tripItems } = useStore(); const { open } = useSheet();
+  const { isAdmin, tripItems } = useStore(); const { open } = useSheet(); const toast = useToast();
   const [list, setList] = React.useState([]);
   React.useEffect(() => { if (!isAdmin) return; fetch('/imports/index.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).then(setList).catch(() => {}); }, [isAdmin]);
+  if (!isAdmin) return null;
   const fresh = list.filter(b => !tripItems.some(t => t.src === b.id) && (b.end || b.start) >= myToday());
-  if (!isAdmin || !fresh.length) return null;
+  async function pick(e) {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { const b = checkBundle(JSON.parse(await f.text())); if (tripItems.some(t => t.src === b.id)) return toast('This itinerary is already in the app'); open(<ImportSheet bundle={b} />); }
+    catch (err) { toast(err.message && err.message.startsWith('Itinerary') ? err.message : 'That file isn’t a Family itinerary file'); }
+  }
   return <div className="card" style={{ marginBottom: 14, background: '#F2FAF8', border: '1px solid #CBE7E1' }}>
     {fresh.map(b => <div className="row" key={b.id} style={{ border: 0 }}>
       <span className="av ic" style={{ width: 40, height: 40, fontSize: 22 }}>📥</span>
       <div className="grow"><div className="nm">Ready-made itinerary</div><div className="ds">{b.name} · {dmy(b.start)} → {dmy(b.end)}</div></div>
       <button className="btn sm" onClick={() => open(<ImportSheet meta={b} />)}>Add</button>
     </div>)}
+    <div className="row" style={{ border: 0 }}>
+      <span className="av ic" style={{ width: 40, height: 40, fontSize: 22 }}>🗂</span>
+      <div className="grow"><div className="nm">Import an itinerary file</div><div className="ds">The .json file Claude makes from your trip plan</div></div>
+      <label className="btn sm ghost">Choose file<input type="file" accept=".json,application/json" hidden onChange={pick} /></label>
+    </div>
     <div className="sm muted" style={{ paddingLeft: 52 }}>Only admins see this.</div>
   </div>;
 }
 
-function ImportSheet({ meta }) {
+// Basic checks so a wrong file can't fill the app with junk
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+export function checkBundle(b) {
+  const bad = m => { throw new Error('Itinerary file problem: ' + m); };
+  if (!b || typeof b !== 'object' || !b.event) bad('no trip details');
+  const e = b.event;
+  if (!e.title || !ISO.test(e.start || '') || (e.end && !ISO.test(e.end))) bad('trip title or dates missing');
+  b.id = String(b.id || ('trip-' + e.start + '-' + e.title)).slice(0, 80);
+  b.name = b.name || e.title; e.type = e.type === 'visit' ? 'visit' : 'holiday'; e.who = Array.isArray(e.who) ? e.who : []; e.end = e.end || e.start;
+  b.places = (Array.isArray(b.places) ? b.places : []).slice(0, 200).filter(p => p && p.title).map(p => ({ ...p, day: ISO.test(p.day || '') ? p.day : '', time: /^\d{2}:\d{2}$/.test(p.time || '') ? p.time : '', cat: PLACE_CATS[p.cat] ? p.cat : 'other' }));
+  b.notes = (Array.isArray(b.notes) ? b.notes : []).slice(0, 60).filter(n => n && (n.note || n.title)).map(n => ({ ...n, color: NOTE_COLORS.includes(n.color) ? n.color : NOTE_COLORS[0] }));
+  b.todos = (Array.isArray(b.todos) ? b.todos : []).slice(0, 100).filter(t => t && t.title).map(t => ({ ...t, due: ISO.test(t.due || '') ? t.due : '' }));
+  if (!b.places.length && !b.notes.length && !b.todos.length) bad('it has no places, notes or to-dos');
+  return b;
+}
+
+function ImportSheet({ meta, bundle }) {
   const { events, actions } = useStore(); const { close } = useSheet(); const toast = useToast();
-  const [b, setB] = React.useState(null); const [busy, setBusy] = React.useState(false); const [target, setTarget] = React.useState('new');
-  React.useEffect(() => { fetch(meta.file, { cache: 'no-store' }).then(r => r.json()).then(x => {
+  const [b, setB] = React.useState(bundle || null); const [busy, setBusy] = React.useState(false); const [target, setTarget] = React.useState('new');
+  React.useEffect(() => { (bundle ? Promise.resolve(bundle) : fetch(meta.file, { cache: 'no-store' }).then(r => r.json()).then(checkBundle)).then(x => {
     setB(x);
     const m = events.find(e => isTrip(e) && e.start === x.event.start) || events.find(e => isTrip(e) && (e.title + ' ' + (e.place || '')).toLowerCase().includes(x.event.match || '~'));
     if (m) setTarget(m.id);
@@ -251,7 +277,7 @@ function ImportSheet({ meta }) {
     </tbody></table>
     <label className="l">Add it to</label>
     <select className="f" value={target} onChange={e => setTarget(e.target.value)}>
-      <option value="new">A new holiday: “{b.event.title}”</option>
+      <option value="new">A new {b.event.type === "visit" ? "visit" : "holiday"}: “{b.event.title}”</option>
       {trips.map(e => <option key={e.id} value={e.id}>Existing: {e.title} ({dmy(e.start)})</option>)}
     </select>
     <div className="sm muted" style={{ marginTop: 8 }}>Everything goes in quietly — the family gets one notification for the trip, not one per item. You can edit or delete anything afterwards.</div>
