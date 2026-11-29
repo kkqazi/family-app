@@ -157,7 +157,11 @@ export function StoreProvider({ children }) {
     },
     /* ---- one-tap import of a ready-made itinerary (no per-item notifications) ---- */
     async importTrip(b, targetId) {
-      const { members, events } = live.current;
+      const { members, events, tripItems, todos } = live.current;
+      // clear leftovers from an earlier import of the same file whose trip was deleted, so nothing is doubled
+      const alive = new Set(events.map(e => e.id));
+      const old = [...tripItems.filter(t => t.src === b.id && !alive.has(t.trip)).map(t => item('tripItems', t.id)), ...todos.filter(t => t.src === b.id).map(t => item('todos', t.id))];
+      await Promise.allSettled(old.map(r => deleteDoc(r)));
       const byName = n => { const m = members.find(x => first(x.name).toLowerCase() === String(n).toLowerCase()); return m ? m.id : ''; };
       let id = targetId;
       if (!id) id = await this.saveEvent({ type: b.event.type, title: b.event.title, start: b.event.start, end: b.event.end, place: b.event.place, notes: b.event.note || '', who: b.event.who.map(byName).filter(Boolean) });

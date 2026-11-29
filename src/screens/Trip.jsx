@@ -217,14 +217,15 @@ function NoteForm({ trip, item }) {
 
 /* ---------------- ready-made itineraries (prepared by Claude, imported with one tap) ---------------- */
 export function ImportCard() {
-  const { isAdmin, tripItems } = useStore(); const { open } = useSheet(); const toast = useToast();
+  const { isAdmin, tripItems, events } = useStore(); const { open } = useSheet(); const toast = useToast();
   const [list, setList] = React.useState([]);
   React.useEffect(() => { if (!isAdmin) return; fetch('/imports/index.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).then(setList).catch(() => {}); }, [isAdmin]);
   if (!isAdmin) return null;
-  const fresh = list.filter(b => !tripItems.some(t => t.src === b.id) && (b.end || b.start) >= myToday());
+  const live = new Set(events.map(e => e.id)), inApp = id => tripItems.some(t => t.src === id && live.has(t.trip));
+  const fresh = list.filter(b => !inApp(b.id) && (b.end || b.start) >= myToday());
   async function pick(e) {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
-    try { const b = checkBundle(JSON.parse(await f.text())); if (tripItems.some(t => t.src === b.id)) return toast('This itinerary is already in the app'); open(<ImportSheet bundle={b} />); }
+    try { const b = checkBundle(JSON.parse(await f.text())); if (inApp(b.id)) return toast('This itinerary is already in a trip — delete that trip first to import it again'); open(<ImportSheet bundle={b} />); }
     catch (err) { toast(err.message && err.message.startsWith('Itinerary') ? err.message : 'That file isn’t a Family itinerary file'); }
   }
   return <div className="card" style={{ marginBottom: 14, background: '#F2FAF8', border: '1px solid #CBE7E1' }}>
@@ -259,7 +260,7 @@ export function checkBundle(b) {
 }
 
 function ImportSheet({ meta, bundle }) {
-  const { events, actions } = useStore(); const { close } = useSheet(); const toast = useToast();
+  const { events, actions, tripItems, todos } = useStore(); const { close } = useSheet(); const toast = useToast();
   const [b, setB] = React.useState(bundle || null); const [busy, setBusy] = React.useState(false); const [target, setTarget] = React.useState('new');
   React.useEffect(() => { (bundle ? Promise.resolve(bundle) : fetch(meta.file, { cache: 'no-store' }).then(r => r.json()).then(checkBundle)).then(x => {
     setB(x);
@@ -288,6 +289,7 @@ function ImportSheet({ meta, bundle }) {
       <option value="new">A new {b.event.type === "visit" ? "visit" : "holiday"}: “{b.event.title}”</option>
       {trips.map(e => <option key={e.id} value={e.id}>Existing: {e.title} ({dmy(e.start)})</option>)}
     </select>
+    {(() => { const live = new Set(events.map(e => e.id)); const n = tripItems.filter(t => t.src === b.id && !live.has(t.trip)).length + todos.filter(t => t.src === b.id).length; return n ? <div className="okmsg" style={{ marginTop: 10 }}>🧹 {n} leftover items from an earlier import of this trip will be cleared first, so nothing is doubled.</div> : null; })()}
     <div className="sm muted" style={{ marginTop: 8 }}>Everything goes in quietly — the family gets one notification for the trip, not one per item. You can edit or delete anything afterwards.</div>
     <div className="acts"><button className="btn ghost" onClick={close}>Cancel</button><button className="btn" onClick={go} disabled={busy}>{busy ? 'Adding…' : 'Add to Family'}</button></div>
   </div>;
