@@ -109,6 +109,15 @@ export function StoreProvider({ children }) {
       return id;
     },
     deleteEvent: id => deleteDoc(item('events', id)),
+    // delete a trip with its places/notes (and, optionally, the to-dos imported with it)
+    async deleteTrip(id, withTodos) {
+      const { tripItems, todos } = live.current;
+      const items = tripItems.filter(t => t.trip === id), srcs = new Set(items.map(t => t.src).filter(Boolean));
+      const del = [...items.map(t => item('tripItems', t.id)), ...(withTodos ? todos.filter(t => t.src && srcs.has(t.src)).map(t => item('todos', t.id)) : [])];
+      const res = await Promise.allSettled(del.map(r => deleteDoc(r)));
+      await deleteDoc(item('events', id));
+      return { failed: res.filter(r => r.status === 'rejected').length };
+    },
     /* ---- wall ---- */
     async addPost(text) { const id = uid(); await setDoc(item('posts', id), { text, by, reactions: {}, createdAt: serverTimestamp() }); announce('posts', id); },
     deletePost: id => deleteDoc(item('posts', id)),

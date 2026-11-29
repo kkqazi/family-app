@@ -108,6 +108,6 @@ function Shell() {
       {tab === 'wall' && <Wall />}
       {tab === 'more' && <More sub={sub} setSub={setSub} places={places} refresh={refresh} onHub={() => setHubMode(true)} family={<Family places={places} />} />}
     </div></main>
-    <nav className="bn">{TABS.map(t => <button key={t[0]} className={tab === t[0] ? 'on' : ''} onClick={() => go(t[0])}><span className="i">{t[1]}</span>{t[2]}</button>)}</nav>
+    <nav className="bn">{TABS.map(t => <button key={t[0]} className={tab === t[0] ? 'on' : ''} onClick={() => tab === t[0] && t[0] === 'plans' && plansView.startsWith('trip:') ? go('plans', 'events') : go(t[0])}><span className="i">{t[1]}</span>{t[2]}</button>)}</nav>
   </>;
 }

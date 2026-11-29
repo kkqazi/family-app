@@ -39,7 +39,7 @@ function Linkify({ text }) {
 }
 
 export default function TripPage({ id, back }) {
-  const { events, tripItems, members } = useStore(); const { open } = useSheet();
+  const { events, tripItems, members, me, isAdmin } = useStore(); const { open } = useSheet();
   const [tab, setTab] = useState('places');
   const trip = events.find(e => e.id === id);
   if (!trip) return <>{back}<Card><Empty>This plan isn’t here any more — it may have been deleted.</Empty></Card></>;
@@ -56,7 +56,8 @@ export default function TripPage({ id, back }) {
       <div className="sm" style={{ marginTop: 4 }}>{dd > 1 ? dd + ' days to go' : dd === 1 ? 'Tomorrow!' : (trip.end || trip.start) >= t0 ? 'Happening now 🎉' : 'Finished'} · {days.length} {days.length === 1 ? 'day' : 'days'}</div>
       {going.length > 0 && <div className="ppl">{going.map(m => <Avatar key={m.id} m={m} size={30} ring />)}</div>}
       <div className="acts">
-        <button className="btn sm ghost" onClick={() => open(<EventForm event={trip} />)}>Edit details</button>
+        <button className="btn sm ghost" onClick={() => open(<EventForm event={trip} />)}>✏️ Edit trip</button>
+        {(isAdmin || (me && trip.by === me.id)) && <button className="btn sm ghost" onClick={() => open(<DeleteTrip trip={trip} />)}>🗑 Delete</button>}
         <a className="btn sm ghost" href={mapsSearch(trip.place || trip.title)} target="_blank" rel="noopener">📍 Map</a>
       </div>
     </div>
@@ -175,35 +176,42 @@ function Board({ trip, notes }) {
 function Note({ n }) {
   const { members, me, isAdmin, actions } = useStore(); const [conf, setConf] = useState(false);
   const a = members.find(m => m.id === n.by), can = isAdmin || (me && n.by === me.id);
+  const { open } = useSheet();
   return <div className="note" style={{ background: n.color || NOTE_COLORS[0] }}>
     {n.pic && <a href={n.pic} target="_blank" rel="noopener"><img src={n.pic} alt="" loading="lazy" /></a>}
     {n.title && <div style={{ fontWeight: 900, marginBottom: 4 }}>{n.title}</div>}
     <div className="tx"><Linkify text={n.note} /></div>
     <div className="by"><Avatar m={a} size={20} />{a ? first(a.name) : ''} · {ago(tsMs(n.createdAt) || Date.now())}
-      {can && <button className="x" onClick={async () => { if (!conf) return setConf(true); await actions.deleteTripItem(n.id); }}>{conf ? 'Delete?' : '✕'}</button>}</div>
+      {can && <span className="x"><button onClick={() => open(<NoteForm item={n} />)} aria-label="Edit note">✏️</button> <button onClick={async () => { if (!conf) return setConf(true); await actions.deleteTripItem(n.id); }}>{conf ? 'Delete?' : '✕'}</button></span>}</div>
   </div>;
 }
-function NoteForm({ trip }) {
+function NoteForm({ trip, item }) {
   const { actions } = useStore(); const { close } = useSheet(); const toast = useToast();
-  const [text, setText] = useState(''); const [color, setColor] = useState(NOTE_COLORS[Math.floor(Math.random() * NOTE_COLORS.length)]);
-  const [file, setFile] = useState(null); const [busy, setBusy] = useState(false);
+  const [title, setTitle] = useState(item ? item.title || '' : '');
+  const [text, setText] = useState(item ? item.note || '' : ''); const [color, setColor] = useState(item ? item.color || NOTE_COLORS[0] : NOTE_COLORS[Math.floor(Math.random() * NOTE_COLORS.length)]);
+  const [file, setFile] = useState(null); const [busy, setBusy] = useState(false); const [dropPic, setDropPic] = useState(false);
   async function save() {
-    if (!text.trim() && !file) return toast('Write something or add a photo');
+    if (!text.trim() && !title.trim() && !file && !(item && item.pic && !dropPic)) return toast('Write something or add a photo');
     setBusy(true);
     try {
-      const pic = file ? await actions.uploadImage(await resize(file)) : '';
-      await actions.addTripItem({ trip: trip.id, kind: 'note', note: text.trim(), color, pic });
-      close(); toast('Added to the board');
-    } catch (e) { toast('Could not add — ' + (e.code || 'try again')); setBusy(false); }
+      const pic = file ? await actions.uploadImage(await resize(file)) : item && !dropPic ? item.pic || '' : '';
+      if (item) await actions.updateTripItem(item.id, { title: title.trim(), note: text.trim(), color, pic });
+      else await actions.addTripItem({ trip: trip.id, kind: 'note', title: title.trim(), note: text.trim(), color, pic });
+      close(); toast(item ? 'Saved' : 'Added to the board');
+    } catch (e) { toast('Could not save — ' + (e.code || 'try again')); setBusy(false); }
   }
   return <div>
-    <h2>Add to the board</h2>
+    <h2>{item ? 'Edit note' : 'Add to the board'}</h2>
+    <input className="f" value={title} onChange={e => setTitle(e.target.value)} placeholder="Heading (optional)" maxLength={80} style={{ marginBottom: 8 }} />
     <textarea value={text} onChange={e => setText(e.target.value)} maxLength={1000} placeholder="An idea, a link, flight times, what to pack…" style={{ background: color }} />
     <label className="l">Colour</label>
     <div className="swatches">{NOTE_COLORS.map(c => <button type="button" key={c} className={color === c ? 'on' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label="colour" />)}</div>
     <label className="l">Photo (optional)</label>
-    <label className="btn sm ghost">{file ? '✓ ' + file.name.slice(0, 24) : 'Choose a photo'}<input type="file" accept="image/*" hidden onChange={e => setFile(e.target.files && e.target.files[0])} /></label>
-    <div className="acts"><button className="btn ghost" onClick={close}>Cancel</button><button className="btn" onClick={save} disabled={busy}>{busy ? 'Adding…' : 'Add'}</button></div>
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+      <label className="btn sm ghost">{file ? '✓ ' + file.name.slice(0, 24) : item && item.pic && !dropPic ? 'Change photo' : 'Choose a photo'}<input type="file" accept="image/*" hidden onChange={e => setFile(e.target.files && e.target.files[0])} /></label>
+      {item && item.pic && !dropPic && !file && <button className="btn sm link" onClick={() => setDropPic(true)}>Remove photo</button>}
+    </div>
+    <div className="acts"><button className="btn ghost" onClick={close}>Cancel</button><button className="btn" onClick={save} disabled={busy}>{busy ? 'Saving…' : item ? 'Save' : 'Add'}</button></div>
   </div>;
 }
 
@@ -282,5 +290,33 @@ function ImportSheet({ meta, bundle }) {
     </select>
     <div className="sm muted" style={{ marginTop: 8 }}>Everything goes in quietly — the family gets one notification for the trip, not one per item. You can edit or delete anything afterwards.</div>
     <div className="acts"><button className="btn ghost" onClick={close}>Cancel</button><button className="btn" onClick={go} disabled={busy}>{busy ? 'Adding…' : 'Add to Family'}</button></div>
+  </div>;
+}
+
+/* ---------------- delete a whole trip (and everything planned inside it) ---------------- */
+export function DeleteTrip({ trip }) {
+  const { tripItems, todos, actions } = useStore(); const { close } = useSheet(); const toast = useToast();
+  const items = tripItems.filter(t => t.trip === trip.id), srcs = new Set(items.map(t => t.src).filter(Boolean));
+  const linked = todos.filter(t => t.src && srcs.has(t.src));
+  const [withTodos, setWithTodos] = useState(true); const [busy, setBusy] = useState(false); const [typed, setTyped] = useState(false);
+  async function go() {
+    setBusy(true);
+    try {
+      const r = await actions.deleteTrip(trip.id, withTodos);
+      close(); window.dispatchEvent(new CustomEvent('fam:go', { detail: { tab: 'plans', view: 'events' } }));
+      toast(r.failed ? `Deleted — ${r.failed} items added by others were kept (only admins can remove them)` : 'Trip deleted');
+    } catch (e) { toast('Could not delete — ' + (e.code || 'try again')); setBusy(false); }
+  }
+  return <div>
+    <h2>Delete “{trip.title}”?</h2>
+    <p>This removes the trip for the whole family, with everything inside it:</p>
+    <table className="tbl"><tbody>
+      <tr><td>🗺 Places & day plan</td><td style={{ textAlign: 'right' }}><b>{items.filter(t => t.kind === 'place').length}</b></td></tr>
+      <tr><td>📝 Board notes</td><td style={{ textAlign: 'right' }}><b>{items.filter(t => t.kind === 'note').length}</b></td></tr>
+    </tbody></table>
+    {linked.length > 0 && <label className="chk" style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 12 }}><input type="checkbox" checked={withTodos} onChange={e => setWithTodos(e.target.checked)} style={{ width: 20, height: 20 }} /> Also delete the {linked.length} to-dos that came with this itinerary</label>}
+    <p className="sm muted">This can’t be undone. To change dates, names or who’s going instead, use ✏️ Edit trip.</p>
+    <div className="acts"><button className="btn ghost" onClick={close}>Keep it</button>
+      <button className="btn danger" disabled={busy} onClick={() => typed ? go() : setTyped(true)}>{busy ? 'Deleting…' : typed ? 'Tap again to confirm' : 'Delete trip'}</button></div>
   </div>;
 }

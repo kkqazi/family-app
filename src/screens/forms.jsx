@@ -86,7 +86,7 @@ export function MemberForm({ member }) {
 }
 
 export function EventForm({ event }) {
-  const { actions, members, isAdmin, me } = useStore(); const { close } = useSheet(); const toast = useToast();
+  const { actions, members, isAdmin, me } = useStore(); const { close, open } = useSheet(); const toast = useToast();
   const e0 = event || { type: 'holiday', title: '', start: myToday(), end: '', place: '', who: [], notes: '' };
   const [f, setF] = useState(e0); const [conf, setConf] = useState(false);
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
@@ -115,7 +115,10 @@ export function EventForm({ event }) {
       <label className="l">Notes (optional)</label><textarea value={f.notes || ''} onChange={e => set('notes', e.target.value)} maxLength={300} />
     </fieldset>
     <div className="acts">
-      {event && canEdit && <><button className="btn danger" onClick={async () => { if (!conf) return setConf(true); await actions.deleteEvent(event.id); close(); }}>{conf ? 'Tap again to delete' : 'Delete'}</button><span className="sp" /></>}
+      {event && canEdit && <><button className="btn danger" onClick={async () => {
+        if (event.type === 'holiday' || event.type === 'visit') { const { DeleteTrip } = await import('./Trip.jsx'); return open(<DeleteTrip trip={event} />); }
+        if (!conf) return setConf(true); await actions.deleteEvent(event.id); close(); toast('Plan deleted');
+      }}>{conf ? 'Tap again to delete' : 'Delete'}</button><span className="sp" /></>}
       <button className="btn ghost" onClick={close}>{canEdit ? 'Cancel' : 'Close'}</button>
       {canEdit && <button className="btn" onClick={save}>Save</button>}
     </div>
