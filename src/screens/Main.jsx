@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { Avatar, Card, Empty, useSheet, useToast, useTick } from '../ui.jsx';
 import { MemberForm, EventForm } from './forms.jsx';
-import { BirthdayRow, EventRow, Slot, Post, PrayerCard, MoneyCard } from './blocks.jsx';
+import { BirthdayRow, EventRow, Slot, Post, PrayerCard } from './blocks.jsx';
+import { MoneyCard } from '../money.jsx';
 import TripPage, { ImportCard } from './Trip.jsx';
 import { TodoRow, TodoForm } from './Todo.jsx';
 import { resize, greeting, first, nextBirthday, myToday, callWindows, flag, timeIn, temp, tsMs, prefs, baseCurrency, ago, dmy, isStandalone, isIOS } from '../util.js';
@@ -53,7 +54,7 @@ export function Home({ places, go }) {
       </Card>
       {potw && <Card title="📸 Photo of the week" action="Album" onAction={() => go('photos')}><img className="potw" src={potw.url} alt="" loading="lazy" />{potw.caption && <div className="sm muted" style={{ marginTop: 8 }}>{potw.caption}</div>}</Card>}
       {prefs.prayer && <PrayerCard place={myPlace} compact onMore={() => go('more', 'prayer')} />}
-      <MoneyCard base={baseCurrency(me)} onMore={() => go('more', 'money')} />
+      <MoneyCard onMore={() => go('more', 'money')} />
     </div>
   </>;
 }

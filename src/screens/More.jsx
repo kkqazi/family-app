@@ -3,8 +3,9 @@ import { signOut } from 'firebase/auth';
 import { auth } from '../fb.js';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
-import { Avatar, Card, Empty, useExt, useToast } from '../ui.jsx';
-import { Slot, PrayerCard, MoneyCard } from './blocks.jsx';
+import { Avatar, Card, Empty, useExt, useToast, useSheet } from '../ui.jsx';
+import { Slot, PrayerCard } from './blocks.jsx';
+import { MoneyCard, CurrencyPicker, CheatSheet, useCurrencyPrefs, FX_POPULAR, curFlag, money } from '../money.jsx';
 import { PicEditor } from './forms.jsx';
 import { mapLink } from '../location.js';
 import { first, flag, ago, callWindows, prefs, savePrefs, baseCurrency, CURRENCIES, IDEA_CATS, tsMs, isStandalone, isIOS, lsGet, lsSet } from '../util.js';
@@ -77,20 +78,22 @@ function Call({ places }) {
 
 function Money() {
   useExt();
-  const { me } = useStore(); const base = baseCurrency(me);
-  const [amt, setAmt] = useState('100'); const [from, setFrom] = useState(base); const [to, setTo] = useState(base === 'PKR' ? 'GBP' : 'PKR');
-  useEffect(() => { loadFx(base); }, [base]);
+  const { base, list, refresh } = useCurrencyPrefs(); const { open } = useSheet();
+  const opts = [...new Set([base, ...list, ...FX_POPULAR])];
+  const [amt, setAmt] = useState('100'); const [pick, setFrom] = useState(null); const [to, setTo] = useState(base); const from = pick || list[0] || 'EUR';
   const v = convert(+amt || 0, from, to);
   return <>
-    <div className="h1">Money</div>
+    <div className="ch"><div className="h1">Money</div><button className="btn sm ghost" onClick={() => open(<CurrencyPicker onChange={refresh} />)}>Edit list</button></div>
     <Card style={{ margin: '10px 0 14px' }}>
       <div className="three"><input className="f" type="number" inputMode="decimal" value={amt} onChange={e => setAmt(e.target.value)} />
-        <select className="f" value={from} onChange={e => setFrom(e.target.value)}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select>
-        <select className="f" value={to} onChange={e => setTo(e.target.value)}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></div>
-      <div className="big" style={{ marginTop: 14 }}>{v == null ? 'Loading rates…' : `${amt || 0} ${from} = ${v.toLocaleString('en-GB', { maximumFractionDigits: 2 })} ${to}`}</div>
+        <select className="f" value={from} onChange={e => setFrom(e.target.value)}>{opts.map(c => <option key={c} value={c}>{curFlag(c)} {c}</option>)}</select>
+        <select className="f" value={to} onChange={e => setTo(e.target.value)}>{opts.map(c => <option key={c} value={c}>{curFlag(c)} {c}</option>)}</select></div>
+      <div className="big" style={{ marginTop: 14 }}>{v == null ? 'Loading rates…' : `${money(+amt || 0, from)} = ${money(v, to)}`}</div>
       <button className="btn sm ghost" style={{ marginTop: 10 }} onClick={() => { setFrom(to); setTo(from); }}>⇅ Swap</button>
     </Card>
-    <MoneyCard base={base} />
+    <MoneyCard />
+    <div style={{ height: 14 }} />
+    <CheatSheet />
   </>;
 }
 
