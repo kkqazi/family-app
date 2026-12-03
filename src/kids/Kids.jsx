@@ -4,7 +4,7 @@ import { Avatar } from '../ui.jsx';
 import { first, nextBirthday } from '../util.js';
 import { TOPICS, STICKERS } from './content.js';
 import { say, hush, chime, shuffle, PlanetArt, SizeArt, GrownUpCheck, WellDone } from './kit.jsx';
-import { Sudoku, Memory, Numbers, Words, Jigsaw } from './games.jsx';
+import { Sudoku, Memory, Numbers, Words, Jigsaw, History, World } from './games.jsx';
 import { Lock, Volume2, ChevronLeft, ChevronRight, Timer, ExternalLink, Star } from 'lucide-react';
 
 /* Kids Corner: a locked, full-screen space for children on a grown-up's phone or the kitchen tablet.
@@ -24,11 +24,14 @@ const GAMES = [
   { id: 'words', name: { little: 'First sounds', explorer: 'Spell it' }, art: { little: '🔤', explorer: '✏️' }, tint: '#E7F0FF', C: Words },
   { id: 'sudoku', name: { little: 'Picture Sudoku', explorer: 'Sudoku' }, art: { little: '🪐', explorer: '🧩' }, tint: '#EDE7FB', C: Sudoku },
   { id: 'memory', name: { little: 'Find the pairs', explorer: 'Memory match' }, art: { little: '🃏', explorer: '🃏' }, tint: '#E4F4EC', C: Memory },
+  { id: 'history', name: { little: 'Old or new?', explorer: 'Which came first?' }, art: { little: '🕯️', explorer: '⏳' }, tint: '#F3EBDD', C: History },
+  { id: 'world', name: { little: 'Find the flag', explorer: 'Around the world' }, art: { little: '🚩', explorer: '🌍' }, tint: '#E2F1F6', C: World },
   { id: 'jigsaw', name: { little: 'Photo jigsaw', explorer: 'Family jigsaw' }, art: { little: '🖼️', explorer: '🖼️' }, tint: '#FCE8E4', C: Jigsaw },
 ];
 
 export default function Kids({ onExit }) {
-  const { actions, photos } = useStore();
+  const { actions, photos, members } = useStore();
+  const places = useMemo(() => [...new Set(members.map(m => String(m.cc || '').toUpperCase()).filter(Boolean))], [members]);
   const children = useChildren();
   const [childId, setChildId] = useState(() => localStorage.getItem('fam_kid') || '');
   const [view, setView] = useState({ v: 'home' });
@@ -63,7 +66,7 @@ export default function Kids({ onExit }) {
       <div className="acts" style={{ justifyContent: 'center' }}><button className="btn" onClick={() => ask('Give more time', () => { setStartedAt(Date.now()); })}>More time</button></div></div>;
     if (view.v === 'topic') return <Topic t={view.t} level={level} onHome={home} onQuiz={() => setView({ v: 'quiz', t: view.t })} onLink={(u, n) => ask(`Open ${n} in the browser`, () => window.open(u, '_blank', 'noopener'))} />;
     if (view.v === 'quiz') return <Quiz t={view.t} level={level} onHome={home} onDone={earn} />;
-    if (view.v === 'game') { const G = GAMES.find(g => g.id === view.g).C; return <G level={level} photos={photos} onDone={earn} onHome={home} />; }
+    if (view.v === 'game') { const G = GAMES.find(g => g.id === view.g).C; return <G key={view.g + level} level={level} photos={photos} places={places} onDone={earn} onHome={home} />; }
     if (view.v === 'stickers') return <Stickers child={child} onHome={home} />;
     return <KidsHome child={child} level={level} onOpen={setView} />;
   })();

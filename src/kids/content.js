@@ -140,3 +140,54 @@ export const WORDS = [
 export const SPELL = [['cat', '🐱'], ['dog', '🐶'], ['sun', '☀️'], ['pig', '🐷'], ['bus', '🚌'], ['hat', '🎩'], ['fish', '🐟'], ['star', '⭐'], ['moon', '🌙'], ['frog', '🐸'],
   ['duck', '🦆'], ['cake', '🎂'], ['book', '📖'], ['tree', '🌳'], ['bird', '🐦'], ['ship', '🚢'], ['egg', '🥚'], ['bed', '🛏️'], ['milk', '🥛'], ['lion', '🦁'], ['rocket', '🚀'], ['planet', '🪐']];
 export const STICKERS = [[5, '🚀', 'Lift-off'], [15, '🦖', 'Dino friend'], [30, '🪐', 'Ring master'], [50, '🦕', 'Long neck'], [80, '👩‍🚀', 'Astronaut'], [120, '🏆', 'Champion'], [170, '🌟', 'Superstar'], [230, '🦄', 'Legend']];
+
+/* ---------------- History and the world (checked 03-12-2026) ----------------
+ * y = year (negative = BC). Dates are well-established; "about" marks rounded ones. */
+export const EVENTS = [
+  { e: '🦕', t: 'Dinosaurs died out', y: -66000000, when: 'about 66 million years ago' },
+  { e: '🪨', t: 'Stonehenge was started', y: -3000, when: 'about 5,000 years ago' },
+  { e: '🔺', t: 'The Great Pyramid was built', y: -2560, when: 'about 4,500 years ago' },
+  { e: '🏃', t: 'The first Olympic Games in Greece', y: -776, when: 'about 2,800 years ago' },
+  { e: '🛡️', t: 'The Romans came to Britain', y: 43, when: 'in the year 43' },
+  { e: '👑', t: 'William the Conqueror became king of England', y: 1066, when: 'in 1066' },
+  { e: '📖', t: 'The printing press was invented', y: 1450, when: 'about 1450' },
+  { e: '⛵', t: 'Columbus sailed across the Atlantic', y: 1492, when: 'in 1492' },
+  { e: '🕌', t: 'Work began on the Taj Mahal', y: 1632, when: 'in 1632' },
+  { e: '🚂', t: 'The first public steam railway opened', y: 1825, when: 'in 1825' },
+  { e: '🍁', t: 'Canada became a country', y: 1867, when: 'in 1867' },
+  { e: '☎️', t: 'The telephone was invented', y: 1876, when: 'in 1876' },
+  { e: '🚗', t: 'The first car was made', y: 1886, when: 'in 1886' },
+  { e: '✈️', t: 'The first aeroplane flight', y: 1903, when: 'in 1903' },
+  { e: '🌴', t: 'Saudi Arabia became one kingdom', y: 1932, when: 'in 1932' },
+  { e: '🌙', t: 'Pakistan became a country', y: 1947, when: 'in 1947' },
+  { e: '👨‍🚀', t: 'People walked on the Moon', y: 1969, when: 'in 1969' },
+  { e: '🏙️', t: 'The United Arab Emirates became a country', y: 1971, when: 'in 1971' },
+  { e: '🌐', t: 'The World Wide Web was invented', y: 1989, when: 'in 1989' },
+  { e: '📱', t: 'The first iPhone came out', y: 2007, when: 'in 2007' },
+];
+// Old or new? [long-ago picture, its name, today picture, its name]
+export const OLDNEW = [
+  ['🕯️', 'a candle', '💡', 'a light bulb'], ['🐎', 'a horse', '🚗', 'a car'], ['🚂', 'a steam train', '🚄', 'a fast train'],
+  ['⛵', 'a sailing boat', '🛳️', 'a big ship'], ['✉️', 'a letter', '📱', 'a phone'], ['🦕', 'a dinosaur', '🐈', 'a cat'],
+  ['📜', 'a scroll', '💻', 'a computer'], ['⌛', 'an hourglass', '⌚', 'a watch'], ['🏰', 'a castle', '🏢', 'an office block'],
+];
+// Landmarks: name, city, country code, one fact
+export const LANDMARKS = [
+  { n: 'Eiffel Tower', c: 'Paris', cc: 'FR', f: 'It was built for a big fair in 1889 and is made of iron.' },
+  { n: 'Pyramids of Giza', c: 'near Cairo', cc: 'EG', f: 'They are about 4,500 years old and were tombs for kings called pharaohs.' },
+  { n: 'Taj Mahal', c: 'Agra', cc: 'IN', f: 'Emperor Shah Jahan built it in memory of his wife, Mumtaz Mahal.' },
+  { n: 'Big Ben', c: 'London', cc: 'GB', f: 'Big Ben is really the name of the giant bell inside the clock tower.' },
+  { n: 'Statue of Liberty', c: 'New York', cc: 'US', f: 'It was a present from the people of France and arrived in 1886.' },
+  { n: 'CN Tower', c: 'Toronto', cc: 'CA', f: 'It is 553 metres tall and has a glass floor you can stand on.' },
+  { n: 'Burj Khalifa', c: 'Dubai', cc: 'AE', f: 'It is 828 metres tall, with more than 160 floors.' },
+  { n: 'Badshahi Mosque', c: 'Lahore', cc: 'PK', f: 'Emperor Aurangzeb built it more than 350 years ago, in 1673.' },
+  { n: 'Masjid al-Haram', c: 'Makkah', cc: 'SA', f: 'The Kaaba is in its courtyard. Muslims all over the world face it when they pray.' },
+  { n: 'Great Wall of China', c: 'northern China', cc: 'CN', f: 'It was built over hundreds of years and is thousands of kilometres long.' },
+  { n: 'Colosseum', c: 'Rome', cc: 'IT', f: 'It is nearly 2,000 years old. Tens of thousands of people watched shows there.' },
+  { n: 'Sydney Opera House', c: 'Sydney', cc: 'AU', f: 'Its roof looks like the sails of a boat. It opened in 1973.' },
+  { n: 'Charles Bridge', c: 'Prague', cc: 'CZ', f: 'This stone bridge over the river Vltava was started in 1357.' },
+  { n: 'Edinburgh Castle', c: 'Edinburgh, Scotland', cc: 'GB', f: 'It sits on top of an old volcano that stopped erupting millions of years ago.' },
+  { n: 'Mount Fuji', c: 'near Tokyo', cc: 'JP', f: 'It is Japan’s tallest mountain, and it is a volcano.' },
+  { n: 'Christ the Redeemer', c: 'Rio de Janeiro', cc: 'BR', f: 'This huge statue stands on top of a mountain and was finished in 1931.' },
+];
+export const FLAG_POOL = ['GB', 'CA', 'PK', 'AE', 'SA', 'US', 'CZ', 'FR', 'IN', 'CN', 'IT', 'JP', 'AU', 'BR', 'EG'];

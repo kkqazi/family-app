@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { say, chime, shuffle, rnd, WellDone } from './kit.jsx';
-import { WORDS, SPELL } from './content.js';
+import { say, hush, chime, shuffle, rnd, WellDone } from './kit.jsx';
+import { WORDS, SPELL, EVENTS, OLDNEW, LANDMARKS, FLAG_POOL } from './content.js';
+import { Volume2 } from 'lucide-react';
 
 /* Games. Each takes { level: 'little'|'explorer', onDone(stars), onHome } and calls onDone once. */
 
@@ -158,4 +159,66 @@ export function Jigsaw({ level, photos, onDone, onHome }) {
     <p className="muted sm" style={{ textAlign: 'center' }}>Tap two pieces to swap them · {moves} moves</p>
     <div style={{ textAlign: 'center' }}><button className="btn sm ghost" onClick={() => setPic(null)}>Choose another photo</button></div>
   </div>;
+}
+
+/* ---------------- History: Old or new? (little) / Which came first? (explorer) ---------------- */
+export const flagOf = cc => String(cc).toUpperCase().replace(/./g, ch => String.fromCodePoint(127397 + ch.charCodeAt(0)));
+let regionNames = null;
+export const countryName = cc => { try { regionNames = regionNames || new Intl.DisplayNames(['en-GB'], { type: 'region' }); const n = regionNames.of(cc); return n === 'United Kingdom' ? 'United Kingdom' : n; } catch (e) { return cc; } };
+const scoreOf = (r, n) => r === n ? 3 : r >= n * .7 ? 2 : 1;
+
+function Rounds({ level, rounds, make, render, onDone, onHome, again }) {
+  // Shared quiz loop: make(i) builds a round; render(cur, answer, picked) draws it; after an answer we show a short explanation and Next.
+  const [i, setI] = useState(0); const [cur, setCur] = useState(() => make(0)); const [right, setRight] = useState(0); const [picked, setPicked] = useState(null);
+  if (i >= rounds) return <WellDone stars={scoreOf(right, rounds)} text={`${right} out of ${rounds}!`} little={level === 'little'} onAgain={() => { setI(0); setRight(0); setPicked(null); setCur(make(0)); again && again(); }} onHome={onHome} />;
+  const answer = (v, good, speech) => { if (picked) return; chime(good); setPicked({ v, good }); if (good) setRight(r => r + 1); if (speech) say(speech); };
+  const next = () => { hush(); const ni = i + 1; setPicked(null); setI(ni); if (ni < rounds) setCur(make(ni)); else onDone(scoreOf(right, rounds)); };
+  return <div className="k-num">
+    <div className="k-prog"><span style={{ width: (i / rounds * 100) + '%' }} /></div>
+    {render(cur, answer, picked)}
+    {picked && <div className="k-after"><button className="btn k-nextbtn" onClick={next}>{i + 1 < rounds ? 'Next' : 'Finish'}</button></div>}
+  </div>;
+}
+
+export function History({ level, onDone, onHome }) {
+  if (level === 'little') {
+    const deck = useMemo(() => shuffle(OLDNEW), []);
+    const make = i => { const [oe, on, ne, nn] = deck[i % deck.length]; const opts = shuffle([{ e: oe, n: on, old: true }, { e: ne, n: nn, old: false }]); say(`Which one is from long ago? ${opts[0].n}, or ${opts[1].n}?`); return { opts, on }; };
+    return <Rounds level={level} rounds={6} make={make} onDone={onDone} onHome={onHome} render={(cur, answer, picked) => <>
+      <div className="k-q">Which one is from long ago?</div>
+      <div className="k-opts">{cur.opts.map(o => <button key={o.e} aria-label={o.n} className={'k-opt big' + (picked && (o.old ? ' good' : picked.v === o.e ? ' bad' : ''))} onClick={() => answer(o.e, o.old, o.old ? `Yes! ${o.n} is from long ago.` : `Not quite. ${cur.on} is from long ago.`)}>{o.e}</button>)}</div>
+      {picked && <p className="k-why">{cur.opts.map(o => (o.old ? 'Long ago: ' : 'Now: ') + o.n).join(' · ')}</p>}
+    </>} />;
+  }
+  const make = () => { let a, b; do { [a, b] = shuffle(EVENTS).slice(0, 2); } while (Math.abs(a.y - b.y) < 20); return { pair: [a, b] }; };
+  return <Rounds level={level} rounds={8} make={make} onDone={onDone} onHome={onHome} render={(cur, answer, picked) => {
+    const first = cur.pair[0].y < cur.pair[1].y ? cur.pair[0] : cur.pair[1];
+    return <>
+      <div className="k-q">Which came first?</div>
+      <div className="k-pair">{cur.pair.map(ev => <button key={ev.t} className={'k-ev' + (picked ? (ev === first ? ' good' : picked.v === ev.t ? ' bad' : '') : '')} onClick={() => answer(ev.t, ev === first)}>
+        <span className="e">{ev.e}</span><b>{ev.t}</b>{picked && <span className="k-when">{ev.when}</span>}</button>)}</div>
+    </>;
+  }} />;
+}
+
+/* ---------------- World: Find the flag (little) / Around the world (explorer) ---------------- */
+export function World({ level, places = [], onDone, onHome }) {
+  const fam = places.filter(cc => /^[A-Z]{2}$/.test(cc));
+  if (level === 'little') {
+    const pool = [...new Set([...fam, 'GB', 'CA', 'PK', 'AE', 'SA', 'US'])];
+    const make = () => { const [t, ...rest] = shuffle(pool); const opts = shuffle([t, ...shuffle(rest).slice(0, 2)]); say('Can you find the flag of ' + countryName(t) + '?'); return { t, opts }; };
+    return <Rounds level={level} rounds={5} make={make} onDone={onDone} onHome={onHome} render={(cur, answer, picked) => <>
+      <div className="k-q">Find the flag of {countryName(cur.t)}<button className="k-say" aria-label="Say it again" onClick={() => say('Find the flag of ' + countryName(cur.t))}><Volume2 className="ico" /></button></div>
+      <div className="k-opts">{cur.opts.map(cc => <button key={cc} aria-label={countryName(cc)} className={'k-opt big k-flag' + (picked && (cc === cur.t ? ' good' : picked.v === cc ? ' bad' : ''))} onClick={() => answer(cc, cc === cur.t, cc === cur.t ? 'Yes! That is ' + countryName(cc) : 'That is ' + countryName(cc) + '. Look for ' + countryName(cur.t))}>{flagOf(cc)}</button>)}</div>
+      {picked && <p className="k-why">{cur.opts.map(cc => flagOf(cc) + ' ' + countryName(cc)).join('   ')}</p>}
+    </>} />;
+  }
+  const deck = useMemo(() => shuffle(LANDMARKS), []);
+  const make = i => { const L = deck[i % deck.length]; const others = shuffle([...new Set([...FLAG_POOL, ...fam])].filter(cc => cc !== L.cc)).slice(0, 3); return { L, opts: shuffle([L.cc, ...others]) }; };
+  return <Rounds level={level} rounds={8} make={make} onDone={onDone} onHome={onHome} render={(cur, answer, picked) => <>
+    <div className="k-landmark"><span className="muted sm">Which country is it in?</span><b>{cur.L.n}</b><span className="muted">{cur.L.c}</span></div>
+    <div className="k-pair four">{cur.opts.map(cc => <button key={cc} className={'k-ev k-cty' + (picked ? (cc === cur.L.cc ? ' good' : picked.v === cc ? ' bad' : '') : '')} onClick={() => answer(cc, cc === cur.L.cc)}>
+      <span className="e">{flagOf(cc)}</span><b>{countryName(cc)}</b>{fam.includes(cc) && <span className="k-when">Family lives here</span>}</button>)}</div>
+    {picked && <p className="k-why">{cur.L.f}</p>}
+  </>} />;
 }
