@@ -274,3 +274,4 @@ button.tile{text-align:left;font:inherit}
 .otd .cap b{font-size:18px;display:block}
 .sharebtn{display:inline-flex;align-items:center;gap:6px}
 .bday-hero .btn.ghost{background:rgba(0,0,0,.22);color:#fff}
+.dropping{outline:3px dashed var(--teal2);outline-offset:6px;border-radius:20px}

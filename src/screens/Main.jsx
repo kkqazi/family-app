@@ -153,13 +153,18 @@ export function Photos() {
     const a = members.find(m => m.id === p.by);
     open(<PhotoViewer p={p} a={a} canDelete={isAdmin || (me && p.by === me.id)} onDelete={async () => { await actions.deletePhoto(p); close(); }} />);
   }
-  return <>
+  const [drag, setDrag] = useState(false); const [picking, setPicking] = useState(false);
+  const desktop = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const drop = e => { e.preventDefault(); setDrag(false); const f = Array.from(e.dataTransfer.files || []).filter(x => /^image\//.test(x.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(x.name)); if (f.length && !busy) uploadAll(f); };
+  return <div onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={e => { if (e.currentTarget === e.target) setDrag(false); }} onDrop={drop} className={drag ? 'dropping' : ''}>
     {failed.length > 0 && !busy && <div className="tip" style={{ marginBottom: 12, borderColor: '#F3C2C2', background: '#FFF4F4' }}><span className="e">⚠️</span><div className="grow"><b>{failed.length} {failed.length === 1 ? 'photo' : 'photos'} didn’t upload</b><div className="sm">Reason: {why}. Check your signal, then retry — the others are already in.</div>
       <div className="acts" style={{ justifyContent: 'flex-start', marginTop: 6 }}><button className="btn sm" onClick={() => uploadAll(failed)}>Retry {failed.length}</button><button className="btn sm ghost" onClick={() => setFailed([])}>Dismiss</button></div></div></div>}
-    <div className="ch"><div className="h1">Photos</div><label className="btn sm">{busy ? 'Uploading…' : '+ Add photos'}<input type="file" accept="image/*" multiple hidden onChange={onFiles} disabled={!!busy} /></label></div>
+    <div className="ch"><div className="h1">Photos</div><label className="btn sm" onClick={() => { setPicking(true); setTimeout(() => setPicking(false), 180000); }}>{busy ? 'Uploading…' : '+ Add photos'}<input type="file" accept="image/*" multiple hidden onChange={e => { setPicking(false); onFiles(e); }} disabled={!!busy} /></label></div>
+    {picking && !busy && <div className="tip"><span className="e">⏳</span><div className="grow"><b>After tapping ✓, give it a moment</b><div className="sm">Your iPhone first downloads the photos from iCloud and converts them. With 20+ photos this can take a minute, with no sign of progress. Tip: add 10 at a time.</div></div></div>}
+    {desktop && !busy && <div className="sm muted" style={{ marginBottom: 10 }}>On a computer you can also drag photos straight onto this page.</div>}
     {busy && <div className="tip"><span className="e">⏳</span><div className="grow">{busy}</div></div>}
     {list.length ? <div className="photos">{list.map(p => <button key={p.id} className="ph" onClick={() => view(p)}><img src={p.url} alt="" loading="lazy" /></button>)}</div> : <Card><Empty>No photos yet. Be the first to share one! 📸</Empty></Card>}
-  </>;
+  </div>;
 }
 export function PhotoViewer({ p: p0, a, canDelete, onDelete }) {
   const { close } = useSheet(); const { actions, photos } = useStore(); const toast = useToast();
