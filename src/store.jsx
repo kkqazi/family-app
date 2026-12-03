@@ -14,13 +14,16 @@ const col = name => collection(db, 'families', FAMILY, name);
 const item = (name, id) => doc(db, 'families', FAMILY, name, id);
 const announce = (c, id) => apiJSON('/api/notify', { c, id }).catch(() => {});
 
+function isoWeek() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7); const w1 = new Date(d.getFullYear(), 0, 4); return d.getFullYear() + '-W' + String(1 + Math.round(((d - w1) / 864e5 - 3 + (w1.getDay() + 6) % 7) / 7)).padStart(2, '0'); }
+export { isoWeek };
+
 export function StoreProvider({ children }) {
   const [user, setUser] = useState(undefined);         // undefined = loading
   const [access, setAccess] = useState(undefined);     // my access doc
   const [famExists, setFamExists] = useState(undefined);
   const [family, setFamily] = useState(null);
   const [invite, setInvite] = useState(null);
-  const [data, setData] = useState({ members: [], events: [], ideas: [], posts: [], photos: [], tripItems: [], todos: [], wishes: [], accessList: [], visits: [] });
+  const [data, setData] = useState({ members: [], events: [], ideas: [], posts: [], photos: [], tripItems: [], todos: [], wishes: [], kids: [], accessList: [], visits: [] });
 
   useEffect(() => onAuthStateChanged(auth, u => { setUser(u || null); if (!u) { setAccess(undefined); setFamExists(undefined); } }), []);
 
@@ -37,7 +40,7 @@ export function StoreProvider({ children }) {
     if (!user || !access) return;
     const offs = [onSnapshot(famRef(), s => setFamily(s.exists() ? s.data() : null))];
     offs.push(onSnapshot(item('private', 'invite'), s => setInvite(s.exists() ? s.data().code : null), () => setInvite(null)));
-    ['members', 'events', 'ideas', 'posts', 'photos', 'tripItems', 'todos', 'wishes'].forEach(name => {
+    ['members', 'events', 'ideas', 'posts', 'photos', 'tripItems', 'todos', 'wishes', 'kids'].forEach(name => {
       offs.push(onSnapshot(col(name), snap => {
         const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         setData(prev => ({ ...prev, [name]: list }));
@@ -190,6 +193,13 @@ export function StoreProvider({ children }) {
       await Promise.all(writes);
       return id;
     },
+    /* ---- Kids Corner: stars and level per child (doc id = the child's member id) ---- */
+    async kidStars(memberId, n) {
+      const k = live.current.kids.find(x => x.id === memberId) || {};
+      const wk = isoWeek();
+      await setDoc(item('kids', memberId), { stars: (k.stars || 0) + n, week: wk, weekStars: (k.week === wk ? k.weekStars || 0 : 0) + n, plays: (k.plays || 0) + 1, updatedAt: serverTimestamp() }, { merge: true });
+    },
+    setKidLevel: (memberId, level) => setDoc(item('kids', memberId), { level, updatedAt: serverTimestamp() }, { merge: true }),
     /* ---- shared to-do list ---- */
     async addTodo(d) {
       const id = uid();

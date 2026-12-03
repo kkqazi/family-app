@@ -5,6 +5,7 @@ import WeatherSheet from './screens/Weather.jsx';
 import { House, ListChecks, CalendarDays, Images, MessageCircle, LayoutGrid } from 'lucide-react';
 import Todo from './screens/Todo.jsx';
 import Hub from './screens/Hub.jsx';
+import Kids from './kids/Kids.jsx';
 import Auth from './screens/Auth.jsx';
 import Join from './screens/Join.jsx';
 import { Home, Family, Plans, Photos, Wall } from './screens/Main.jsx';
@@ -44,6 +45,9 @@ function Shell() {
   const { me, members, events, family, actions, access, todos, photos } = useStore(); const { open } = useSheet();
   const [tab, setTab] = useState(TABS.some(t => t[0] === START.tab) ? START.tab : 'home'); const [share, setShare] = useState(START.share);
   const [hub, setHub] = useState(localStorage.getItem('fam_hub') === '1');
+  const [kids, setKids] = useState(localStorage.getItem('fam_kids') === '1');
+  const setKidsMode = on => { localStorage.setItem('fam_kids', on ? '1' : '0'); if (!on) { localStorage.removeItem('fam_kid'); localStorage.removeItem('fam_kid_limit'); } else localStorage.setItem('fam_kid_start', String(Date.now())); setKids(on); window.scrollTo(0, 0); };
+  useEffect(() => { const h = () => setKidsMode(true); window.addEventListener('fam:kids', h); return () => window.removeEventListener('fam:kids', h); }, []);
   const setHubMode = on => { localStorage.setItem('fam_hub', on ? '1' : '0'); setHub(on); window.scrollTo(0, 0); if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }; const [sub, setSub] = useState(''); const [plansView, setPlansView] = useState('events');
   const [, force] = useState(0); const refresh = () => force(x => x + 1);
   const places = useMemo(() => placesOf(members), [members]);
@@ -106,6 +110,7 @@ function Shell() {
   const myPlace = me && places.find(p => p.tz === me.tz && p.city === me.city);
   const hj = prefs.prayer && myPlace && prayerFor(myPlace);
 
+  if (kids) return <Kids onExit={() => setKidsMode(false)} />;
   if (hub) return <Hub places={places} onExit={() => setHubMode(false)} />;
   return <>
     <header className="top">

@@ -11,6 +11,7 @@ import { photoDate } from '../exif.js';
 import { shareOut, photoFile, inviteLink } from '../share.js';
 import { TodoRow, TodoForm } from './Todo.jsx';
 import { InviteButton } from './Invite.jsx';
+import { StarJar } from '../kids/Kids.jsx';
 import { resize, greeting, first, nextBirthday, myToday, callWindows, flag, timeIn, temp, tsMs, prefs, baseCurrency, ago, dmy, isStandalone, isIOS } from '../util.js';
 import { wxFor, wxIcon } from '../ext.js';
 
@@ -37,6 +38,7 @@ export function Home({ places, go }) {
     {bds.filter(b => b.days > 0 && b.days <= 7 && (!me || b.m.id !== me.id)).slice(0, 1).map(b => <button key={b.m.id} className="tip left" style={{ width: '100%' }} onClick={() => openBirthday(b.m.id)}><span className="e">🎁</span><div className="grow"><b>{first(b.m.name)}’s birthday is {b.days === 1 ? 'tomorrow' : 'in ' + b.days + ' days'}</b><div className="sm">Leave a wish — it stays a surprise until the day ›</div></div></button>)}
     <div className="grid two">
       <OnThisDay />
+      <StarJar onOpen={() => window.dispatchEvent(new CustomEvent('fam:kids'))} />
       <Card title="🎂 Birthdays" action="See all" onAction={() => go('plans', 'birthdays')}>
         {bds.slice(0, 4).map(b => <BirthdayRow key={b.m.id} b={b} />)}
         {!bds.length && <Empty>No birthdays yet — add them in Family</Empty>}

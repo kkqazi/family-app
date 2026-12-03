@@ -29,7 +29,7 @@ function resolve(cur, v) {
   if (v && v.__remove) return (Array.isArray(cur) ? cur : []).filter(x => !v.__remove.includes(x));
   return v;
 }
-export async function setDoc(r, data) { const o = {}; Object.keys(data).forEach(k => { o[k] = resolve(undefined, data[k]); }); db[r.path] = o; save(); }
+export async function setDoc(r, data, opts) { const o = opts && opts.merge ? { ...(db[r.path] || {}) } : {}; Object.keys(data).forEach(k => { o[k] = resolve(undefined, data[k]); }); db[r.path] = o; save(); }
 export async function updateDoc(r, data) {
   const o = db[r.path]; if (!o) throw Object.assign(new Error('not-found'), { code: 'not-found' });
   Object.keys(data).forEach(k => { const parts = k.split('.'); let t = o; for (let i = 0; i < parts.length - 1; i++) { t[parts[i]] = t[parts[i]] || {}; t = t[parts[i]]; } const last = parts[parts.length - 1]; t[last] = resolve(t[last], data[k]); });

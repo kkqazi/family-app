@@ -7,17 +7,18 @@ import { Avatar, Card, Empty, useExt, useToast, useSheet } from '../ui.jsx';
 import { Slot, PrayerCard } from './blocks.jsx';
 import { MoneyCard, CurrencyPicker, CheatSheet, useCurrencyPrefs, FX_POPULAR, curFlag, money } from '../money.jsx';
 import { PicEditor } from './forms.jsx';
-import { Users, Monitor, Newspaper, Lightbulb, Phone, Coins, MoonStar, Settings as SettingsIcon, ChevronRight } from 'lucide-react';
+import { Users, Monitor, Newspaper, Lightbulb, Phone, Coins, MoonStar, Settings as SettingsIcon, ChevronRight, Sparkles } from 'lucide-react';
 import { InviteButton } from './Invite.jsx';
 import { mapLink } from '../location.js';
 import { first, flag, ago, callWindows, prefs, savePrefs, baseCurrency, CURRENCIES, IDEA_CATS, tsMs, isStandalone, isIOS, lsGet, lsSet } from '../util.js';
 import { ext, loadNews, convert, loadFx } from '../ext.js';
 
-const TILES = [['family', Users, 'Family', 'Everyone by city, invites'], ['hub', Monitor, 'Tablet mode', 'Always-on screen for the kitchen'], ['news', Newspaper, 'News', 'Headlines near each family city'], ['ideas', Lightbulb, 'Ideas', 'Gifts, trips and reunions to vote on'], ['call', Phone, 'Call planner', 'When everyone is awake'],
+const TILES = [['kids', Sparkles, 'Kids Corner', 'Planets, dinosaurs, Sudoku and more — locked for children'], ['family', Users, 'Family', 'Everyone by city, invites'], ['hub', Monitor, 'Tablet mode', 'Always-on screen for the kitchen'], ['news', Newspaper, 'News', 'Headlines near each family city'], ['ideas', Lightbulb, 'Ideas', 'Gifts, trips and reunions to vote on'], ['call', Phone, 'Call planner', 'When everyone is awake'],
   ['money', Coins, 'Money', 'Your currencies and converter'], ['prayer', MoonStar, 'Prayer times', 'Every family city'], ['settings', SettingsIcon, 'Settings', 'You, notifications, family admin']];
 
 export default function More({ sub, setSub, places, refresh, onHub, family }) {
   const back = <button className="back" onClick={() => setSub('')}>‹ More</button>;
+  if (sub === 'kids') { setTimeout(() => { setSub(''); window.dispatchEvent(new CustomEvent('fam:kids')); }, 0); return null; }
   if (sub === 'family') return <>{back}{family}</>;
   if (sub === 'hub') return <>{back}<HubSetup onHub={onHub} /></>;
   if (sub === 'news') return <>{back}<News places={places} /></>;

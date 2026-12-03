@@ -66,6 +66,14 @@ service cloud.firestore {
       allow read, delete: if isAdmin();
     }
 
+    // Kids Corner progress (stars, level) — anyone in the family can record a child's stars
+    match /families/main/kids/{id} {
+      allow read: if isIn();
+      allow create, update: if isIn() && request.resource.data.keys().hasOnly(['stars', 'week', 'weekStars', 'plays', 'level', 'updatedAt'])
+        && (!('stars' in request.resource.data) || request.resource.data.stars is int);
+      allow delete: if isAdmin();
+    }
+
     // News cache — written only by the server
     match /newsCache/{id} { allow read, write: if false; }
   }
