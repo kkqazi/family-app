@@ -121,10 +121,24 @@ export const isStandalone = () => window.matchMedia('(display-mode: standalone)'
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 /* ---------- photos: shrink to 1600px JPEG before upload ---------- */
-export function resize(file) {
-  return new Promise((res, rej) => {
-    const u = URL.createObjectURL(file), img = new Image();
-    img.onload = () => { const M = 1600, s = Math.min(1, M / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', 0.84); };
-    img.onerror = () => rej(new Error('decode')); img.src = u;
+// One canvas reused for every photo and emptied afterwards: iPhone Safari has a small total canvas
+// memory limit, and making a new full-size canvas per photo makes bulk uploads fail after a few.
+let RZ = null;
+export async function resize(file, M = 1600) {
+  const img = await new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), i = new Image();
+    i.onload = () => { URL.revokeObjectURL(u); res(i); };
+    i.onerror = () => { URL.revokeObjectURL(u); rej(new Error('This photo could not be opened')); };
+    i.decoding = 'async'; i.src = u;
   });
+  const s = Math.min(1, M / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = RZ || (RZ = document.createElement('canvas'));
+  c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+  img.src = '';
+  try {
+    const b = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.84));
+    if (!b) throw new Error('The phone ran out of memory for this photo');
+    return b;
+  } finally { c.width = 1; c.height = 1; }   // hand the memory back straight away
 }

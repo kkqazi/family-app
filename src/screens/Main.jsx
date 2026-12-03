@@ -120,29 +120,42 @@ export function Plans({ view, setView }) {
 /* ================= PHOTOS ================= */
 export function Photos() {
   const { photos, actions, members, me, isAdmin } = useStore(); const { open, close } = useSheet(); const toast = useToast();
-  const [busy, setBusy] = useState('');
+  const [busy, setBusy] = useState(''); const [failed, setFailed] = useState([]); const [why, setWhy] = useState('');
   const list = photos.slice().sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt));
   async function onFiles(e) {
     const files = Array.from(e.target.files || []); e.target.value = ''; if (!files.length) return;
     const caption = files.length === 1 ? (window.prompt('Add a caption (optional)') || '') : '';
-    let ok = 0, firstId = '', undated = 0;
+    await uploadAll(files, caption);
+  }
+  // Upload one at a time, retry each once (mobile data drops), keep going past failures, then offer "Retry"
+  async function uploadAll(files, caption = '') {
+    let ok = 0, firstId = '', undated = 0; const failed = []; let why = '';
     for (let i = 0; i < files.length; i++) {
-      setBusy(`Uploading ${i + 1} of ${files.length}…`);
-      try {
-        const taken = await photoDate(files[i]);   // read before resizing — resizing loses the date
-        if (!taken) undated++;
-        const id = await actions.uploadPhoto(await resize(files[i]), caption, taken, files.length > 1);
-        if (!firstId) firstId = id; ok++;
-      } catch (err) { toast('One photo could not be uploaded'); }
+      setBusy(`Uploading ${i + 1} of ${files.length}… keep the app open`);
+      let done = false;
+      for (let attempt = 0; attempt < 2 && !done; attempt++) {
+        try {
+          const taken = await photoDate(files[i]);   // read before resizing — resizing loses the date
+          const id = await actions.uploadPhoto(await resize(files[i]), caption, taken, files.length > 1);
+          if (!taken) undated++;
+          if (!firstId) firstId = id; ok++; done = true;
+        } catch (err) { const m = (err && err.message) || ''; why = /load failed|failed to fetch|network/i.test(m) ? 'the connection dropped' : m || 'unknown error'; if (attempt === 0) await new Promise(r => setTimeout(r, 1500)); }
+      }
+      if (!done) failed.push(files[i]);
     }
-    if (files.length > 1 && firstId) actions.announcePhotos(firstId, ok);   // one notification for the whole batch
-    setBusy(''); if (ok) toast(ok + (ok === 1 ? ' photo' : ' photos') + ' shared with the family 📸' + (undated ? ` · ${undated} without a date — tap a photo to add when it was taken` : ''));
+    if (ok > 1 && firstId) actions.announcePhotos(firstId, ok);   // one notification for the whole batch
+    else if (ok === 1 && firstId && files.length > 1) actions.announcePhotos(firstId, 1);
+    setBusy(''); setFailed(failed); setWhy(why);
+    if (ok) toast(ok + (ok === 1 ? ' photo' : ' photos') + ' shared with the family 📸' + (failed.length ? ` · ${failed.length} failed` : '') + (undated ? ` · ${undated} without a date` : ''));
+    else if (failed.length) toast('Photos could not be uploaded — see the message at the top');
   }
   function view(p) {
     const a = members.find(m => m.id === p.by);
     open(<PhotoViewer p={p} a={a} canDelete={isAdmin || (me && p.by === me.id)} onDelete={async () => { await actions.deletePhoto(p); close(); }} />);
   }
   return <>
+    {failed.length > 0 && !busy && <div className="tip" style={{ marginBottom: 12, borderColor: '#F3C2C2', background: '#FFF4F4' }}><span className="e">⚠️</span><div className="grow"><b>{failed.length} {failed.length === 1 ? 'photo' : 'photos'} didn’t upload</b><div className="sm">Reason: {why}. Check your signal, then retry — the others are already in.</div>
+      <div className="acts" style={{ justifyContent: 'flex-start', marginTop: 6 }}><button className="btn sm" onClick={() => uploadAll(failed)}>Retry {failed.length}</button><button className="btn sm ghost" onClick={() => setFailed([])}>Dismiss</button></div></div></div>}
     <div className="ch"><div className="h1">Photos</div><label className="btn sm">{busy ? 'Uploading…' : '+ Add photos'}<input type="file" accept="image/*" multiple hidden onChange={onFiles} disabled={!!busy} /></label></div>
     {busy && <div className="tip"><span className="e">⏳</span><div className="grow">{busy}</div></div>}
     {list.length ? <div className="photos">{list.map(p => <button key={p.id} className="ph" onClick={() => view(p)}><img src={p.url} alt="" loading="lazy" /></button>)}</div> : <Card><Empty>No photos yet. Be the first to share one! 📸</Empty></Card>}
