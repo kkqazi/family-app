@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from './store.jsx';
 import { Avatar, WorldStrip, useExt, useSheet } from './ui.jsx';
 import WeatherSheet from './screens/Weather.jsx';
+import { House, ListChecks, CalendarDays, Images, MessageCircle, LayoutGrid } from 'lucide-react';
 import Todo from './screens/Todo.jsx';
 import Hub from './screens/Hub.jsx';
 import Auth from './screens/Auth.jsx';
@@ -12,7 +13,7 @@ import { placesOf, DAYS, dmy, isoOf, first, prefs, baseCurrency, isStandalone } 
 import { loadWeather, loadPrayer, loadFx, prayerFor } from './ext.js';
 import { apiJSON } from './api.js';
 
-const TABS = [['home', '🏠', 'Home'], ['todo', '✅', 'To-do'], ['plans', '📅', 'Plans'], ['photos', '📸', 'Photos'], ['wall', '💬', 'Wall'], ['more', '✨', 'More']];
+const TABS = [['home', House, 'Home'], ['todo', ListChecks, 'To-do'], ['plans', CalendarDays, 'Plans'], ['photos', Images, 'Photos'], ['wall', MessageCircle, 'Wall'], ['more', LayoutGrid, 'More']];
 // links shared into the app (Android share sheet) or opened from a notification
 const START = (() => {
   const q = new URLSearchParams(location.search);
@@ -111,7 +112,7 @@ function Shell() {
       <div className="wrap">
         <div className="hd">
           <div className="hdl"><div className="fam">{(family && family.name) || 'Our Family'}</div><div className="sub">{DAYS[d.getDay()]} {dmy(isoOf(d))}{hj && hj.hijri ? ' · ' + hj.hijri.d + ' ' + hj.hijri.m + ' ' + hj.hijri.y : ''}</div></div>
-          <button className="me" onClick={() => go('more', 'settings')}><Avatar m={me} size={30} ring />{me ? first(me.name) : ''}</button>
+          <button className="me" onClick={() => go('more', 'settings')} aria-label="Your settings">{me ? first(me.name) : ''}<Avatar m={me} size={30} /></button>
         </div>
         <WorldStrip places={places} onOpen={p => open(<WeatherSheet place={p} />)} />
       </div>
@@ -124,6 +125,6 @@ function Shell() {
       {tab === 'wall' && <Wall />}
       {tab === 'more' && <More sub={sub} setSub={setSub} places={places} refresh={refresh} onHub={() => setHubMode(true)} family={<Family places={places} />} />}
     </div></main>
-    <nav className="bn">{TABS.map(t => <button key={t[0]} className={tab === t[0] ? 'on' : ''} onClick={() => tab === t[0] && t[0] === 'plans' && plansView.startsWith('trip:') ? go('plans', 'events') : go(t[0])}><span className="i">{t[1]}</span>{t[2]}</button>)}</nav>
+    <nav className="bn"><div className="brand"><img src="/icon-192.png" alt="" />Family</div>{TABS.map(t => <button key={t[0]} className={tab === t[0] ? 'on' : ''} onClick={() => tab === t[0] && t[0] === 'plans' && plansView.startsWith('trip:') ? go('plans', 'events') : go(t[0])}><span className="i">{React.createElement(t[1], { className: 'ico', 'aria-hidden': true })}</span>{t[2]}</button>)}</nav>
   </>;
 }

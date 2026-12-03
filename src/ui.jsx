@@ -44,7 +44,9 @@ export function Overlays({ children }) {
   );
 }
 
+const EMOJI_LEAD = /^(?:[\p{Extended_Pictographic}\uFE0F\u200D]|\p{Regional_Indicator})+\s*/u;
 export function Card({ title, action, onAction, children, className = '', style }) {
+  if (typeof title === 'string') title = title.replace(EMOJI_LEAD, '');
   return (
     <section className={'card ' + className} style={style}>
       {(title || action) && <div className="ch"><h3>{title}</h3>{action && <button className="lk" onClick={onAction}>{action}</button>}</div>}
@@ -64,12 +66,10 @@ export function WorldStrip({ places, onOpen }) {
         const cls = h >= 7 && h < 17 ? 'day' : (h >= 17 && h < 20) || (h >= 5 && h < 7) ? 'dusk' : 'night';
         const w = wxFor(p), asleep = h < 7 || h >= 23, sh = dayShift(p.tz);
         return (
-          <button key={p.key} className={'tile ' + cls} onClick={() => onOpen && onOpen(p)} aria-label={'Weather and time in ' + p.city}>
-            {asleep && <span className="zz">😴</span>}
+          <button key={p.key} className={'tile ' + cls} onClick={() => onOpen && onOpen(p)} aria-label={`${p.city}: ${timeIn(p.tz)}${w ? ', ' + temp(w.t) : ''}. Open forecast`} title={p.members.map(m => m.name).join(', ')}>
             <div className="c">{flag(p)} {p.city}</div>
             <div className="t">{timeIn(p.tz)}{sh && <small>{sh}</small>}</div>
-            <div className="w">{w ? wxIcon(w.code, w.day) + ' ' + temp(w.t) : '…'}</div>
-            <div className="ppl">{p.members.slice(0, 6).map(m => <Avatar key={m.id} m={m} size={22} ring />)}</div>
+            <div className="w"><span className="sky" />{w ? wxIcon(w.code, w.day) + ' ' + temp(w.t) : '—'}{asleep ? ' · asleep' : ''}</div>
           </button>
         );
       })}

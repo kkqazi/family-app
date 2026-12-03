@@ -26,8 +26,8 @@ export function OnThisDay() {
   const p = mem.list[(+today.slice(8)) % mem.list.length], yrs = +today.slice(0, 4) - +p.takenAt.slice(0, 4);
   const label = mem.kind === 'day' ? `${yrs} ${yrs === 1 ? 'year' : 'years'} ago today` : mem.kind === 'week' ? `This week, ${yrs} ${yrs === 1 ? 'year' : 'years'} ago` : `A memory from ${MONTHS[+p.takenAt.slice(5, 7) - 1]} ${p.takenAt.slice(0, 4)}`;
   const view = () => { const a = members.find(m => m.id === p.by); open(<PhotoViewer p={p} a={a} canDelete={isAdmin || (me && p.by === me.id)} onDelete={async () => { await actions.deletePhoto(p); close(); }} />); };
-  return <button className="otd" style={{ marginBottom: 14 }} onClick={view}>
+  return <button className="otd" onClick={view}>
     <img src={p.url} alt="" loading="lazy" />
-    <div className="cap"><b>📸 {label}</b><span className="sm">{p.caption || dmy(p.takenAt)}{mem.list.length > 1 ? ` · +${mem.list.length - 1} more` : ''}</span></div>
+    <div className="cap"><b>{label}</b><span className="sm">{p.caption || dmy(p.takenAt)}{mem.list.length > 1 ? ` · +${mem.list.length - 1} more` : ''}</span></div>
   </button>;
 }

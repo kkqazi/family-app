@@ -7,13 +7,14 @@ import { Avatar, Card, Empty, useExt, useToast, useSheet } from '../ui.jsx';
 import { Slot, PrayerCard } from './blocks.jsx';
 import { MoneyCard, CurrencyPicker, CheatSheet, useCurrencyPrefs, FX_POPULAR, curFlag, money } from '../money.jsx';
 import { PicEditor } from './forms.jsx';
+import { Users, Monitor, Newspaper, Lightbulb, Phone, Coins, MoonStar, Settings as SettingsIcon, ChevronRight } from 'lucide-react';
 import { InviteButton } from './Invite.jsx';
 import { mapLink } from '../location.js';
 import { first, flag, ago, callWindows, prefs, savePrefs, baseCurrency, CURRENCIES, IDEA_CATS, tsMs, isStandalone, isIOS, lsGet, lsSet } from '../util.js';
 import { ext, loadNews, convert, loadFx } from '../ext.js';
 
-const TILES = [['family', '👨‍👩‍👧', 'Family', 'Everyone, by city · WhatsApp'], ['hub', '🖥', 'Tablet mode', 'Always-on screen for the kitchen'], ['news', '📰', 'News', 'Headlines near each family city'], ['ideas', '💡', 'Ideas', 'Gifts, trips, reunions — vote!'], ['call', '📞', 'Call planner', 'When is everyone awake?'],
-  ['money', '💱', 'Money', 'Currency converter'], ['prayer', '🕌', 'Prayer times', 'Every family city'], ['settings', '⚙️', 'Settings', 'You, notifications, family admin']];
+const TILES = [['family', Users, 'Family', 'Everyone by city, invites'], ['hub', Monitor, 'Tablet mode', 'Always-on screen for the kitchen'], ['news', Newspaper, 'News', 'Headlines near each family city'], ['ideas', Lightbulb, 'Ideas', 'Gifts, trips and reunions to vote on'], ['call', Phone, 'Call planner', 'When everyone is awake'],
+  ['money', Coins, 'Money', 'Your currencies and converter'], ['prayer', MoonStar, 'Prayer times', 'Every family city'], ['settings', SettingsIcon, 'Settings', 'You, notifications, family admin']];
 
 export default function More({ sub, setSub, places, refresh, onHub, family }) {
   const back = <button className="back" onClick={() => setSub('')}>‹ More</button>;
@@ -25,7 +26,7 @@ export default function More({ sub, setSub, places, refresh, onHub, family }) {
   if (sub === 'money') return <>{back}<Money /></>;
   if (sub === 'prayer') return <>{back}<Prayer places={places} refresh={refresh} /></>;
   if (sub === 'settings') return <>{back}<Settings refresh={refresh} /></>;
-  return <><div className="h1" style={{ marginBottom: 12 }}>More</div><div className="tiles">{TILES.map(t => <button key={t[0]} className="mt" onClick={() => setSub(t[0])}><span className="e">{t[1]}</span><b>{t[2]}</b><span>{t[3]}</span></button>)}</div></>;
+  return <><div className="h1" style={{ marginBottom: 12 }}>More</div><div className="tiles">{TILES.map(t => <button key={t[0]} className="mt" onClick={() => setSub(t[0])}><span className="e">{React.createElement(t[1], { className: 'ico' })}</span><span><b>{t[2]}</b><span className="d">{t[3]}</span></span><ChevronRight className="ico chev" /></button>)}</div></>;
 }
 
 function News({ places }) {

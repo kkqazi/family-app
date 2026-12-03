@@ -31,21 +31,21 @@ export function Home({ places, go }) {
   const missing = members.filter(m => !m.birthday).length;
   return <>
     <InstallTip />
-    <div className="h1">{greeting()}{me ? ', ' + first(me.name) : ''} 👋</div>
+    <div className="h1">{greeting()}{me ? ', ' + first(me.name) : ''}</div>
     <button className="muted left" style={{ marginBottom: 14, display: 'block' }} onClick={() => go('more', 'family')}>{members.length} family members in {places.length} {places.length === 1 ? 'place' : 'places'} ›</button>
     {today.map(b => <button key={b.m.id} className="banner left" style={{ width: '100%' }} onClick={() => openBirthday(b.m.id)}><span className="e">🎂</span><div><b>Happy birthday, {first(b.m.name)}!</b><div className="sm">{b.age ? 'Turning ' + b.age + ' today · ' : ''}Tap to open the wishes and add yours 🎁</div></div></button>)}
     {bds.filter(b => b.days > 0 && b.days <= 7 && (!me || b.m.id !== me.id)).slice(0, 1).map(b => <button key={b.m.id} className="tip left" style={{ width: '100%' }} onClick={() => openBirthday(b.m.id)}><span className="e">🎁</span><div className="grow"><b>{first(b.m.name)}’s birthday is {b.days === 1 ? 'tomorrow' : 'in ' + b.days + ' days'}</b><div className="sm">Leave a wish — it stays a surprise until the day ›</div></div></button>)}
-    <OnThisDay />
     <div className="grid two">
+      <OnThisDay />
       <Card title="🎂 Birthdays" action="See all" onAction={() => go('plans', 'birthdays')}>
         {bds.slice(0, 4).map(b => <BirthdayRow key={b.m.id} b={b} />)}
         {!bds.length && <Empty>No birthdays yet — add them in Family</Empty>}
         {missing > 0 && <div className="sm muted" style={{ marginTop: 6 }}>{missing} birthdays still to add · <button className="inl" onClick={() => go('more', 'family')}>add</button></div>}
       </Card>
-      <Card title={'✅ To-do' + (myTodos.length ? ' · ' + myTodos.length : '')} action="See all" onAction={() => go('todo')}>
+      <Card title={'To-do' + (myTodos.length ? ' · ' + myTodos.length : '')} action="+ Add" onAction={() => open(<TodoForm />)}>
         {myTodos.slice(0, 4).map(x => <TodoRow key={x.id} t={x} />)}
         {!myTodos.length && <Empty>Nothing for you right now 🎉</Empty>}
-        <button className="btn ghost block" style={{ marginTop: 8 }} onClick={() => open(<TodoForm />)}>+ Add a to-do</button>
+        {myTodos.length > 4 && <button className="lk" style={{ marginTop: 8 }} onClick={() => go('todo')}>See all {myTodos.length}</button>}
       </Card>
       <Card title="📅 Coming up" action="+ Add" onAction={() => open(<EventForm />)}>
         {up.map(e => <EventRow key={e.id} e={e} />)}
