@@ -7,8 +7,10 @@ import { dmy, flag, first, myToday, daysBetween, EVENT_TYPES, timeIn, dayShift, 
 import { prayerFor, ext, convert } from '../ext.js';
 
 export function BirthdayRow({ b }) {
+  const { wishes } = useStore();
+  const n = wishes.filter(w => w.for === b.m.id && w.day === b.iso).length;
   const lbl = b.days === 0 ? <span className="pill hot">Today 🎉</span> : b.days === 1 ? <span className="pill gold">Tomorrow</span> : <span className="pill">{b.days} days</span>;
-  return <div className="row"><Avatar m={b.m} /><div className="grow"><div className="nm">{b.m.name}</div><div className="ds">{dmy(b.iso).slice(0, 5)}{b.age ? ' · turns ' + b.age : ''} · {flag(b.m)} {b.m.city}</div></div>{lbl}</div>;
+  return <button className="row btnrow" onClick={() => window.dispatchEvent(new CustomEvent('fam:go', { detail: { tab: 'plans', view: 'bday:' + b.m.id } }))}><Avatar m={b.m} /><div className="grow"><div className="nm">{b.m.name}</div><div className="ds">{dmy(b.iso).slice(0, 5)}{b.age ? ' · turns ' + b.age : ''} · {flag(b.m)} {b.m.city}{n ? ' · 🎁 ' + n : ''}</div></div>{lbl}</button>;
 }
 
 export function EventRow({ e }) {

@@ -243,3 +243,34 @@ button.tile{text-align:left;font:inherit}
 
 .fxt td{vertical-align:middle;padding:8px 4px}.fl{font-size:22px;margin-right:8px;vertical-align:middle}
 .fxt td:first-child b{vertical-align:middle}
+/* ---------- birthday wishes ---------- */
+.ovfull{position:fixed;inset:0;z-index:80;background:#0B3B39}
+.bday-hero{background:linear-gradient(135deg,#C2577A,#F0A25A)}
+.bday-hero h1{font-size:24px}
+.reveal-btn{display:block;width:100%;margin-bottom:14px;padding:20px;border-radius:22px;font-size:22px;font-weight:900;color:#fff;background:linear-gradient(135deg,#C2577A,#F0A25A);box-shadow:var(--sh);animation:pulse 2s infinite}
+@keyframes pulse{50%{transform:scale(1.02)}}
+.secret{display:flex;gap:14px;align-items:center}.secret .e{font-size:44px}
+.wish{padding:12px 0;border-top:1px solid var(--line)}.wish:first-child{border-top:0}
+.wish .tx{white-space:pre-wrap;font-size:16px;line-height:1.45;margin:6px 0}
+.wish .by{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:var(--muted)}.wish .by .x{margin-left:auto}
+.wpic{width:100%;max-height:420px;object-fit:cover;border-radius:16px;display:block}
+.wvid{width:100%;max-height:460px;border-radius:16px;background:#000;display:block;margin-top:6px}
+.reveal{position:absolute;inset:0;color:#fff;background:radial-gradient(circle at 50% 20%,#1C8D80,#0B3B39 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 50px) 20px calc(env(safe-area-inset-bottom) + 20px);overflow:hidden}
+.reveal .rx{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:14px;color:#fff;font-size:22px;padding:8px 12px;z-index:3}
+.reveal .dots{position:absolute;top:calc(env(safe-area-inset-top) + 18px);left:16px;right:60px;display:flex;gap:4px}.reveal .dots span{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.3)}.reveal .dots span.on{background:#fff}
+.rslide{width:100%;max-width:560px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;max-height:100%;overflow-y:auto;animation:fadein .5s;position:relative;z-index:2}
+.rslide h1{font-size:34px;font-weight:900;margin:8px 0 0}.rslide p{opacity:.9;font-size:18px;margin:0}
+.rfrom{display:flex;align-items:center;gap:10px;font-size:18px}
+.rslide .wpic,.rslide .wvid{max-height:52vh;object-fit:contain;background:rgba(0,0,0,.25)}
+.rtext{font-size:22px;line-height:1.45;font-weight:700;white-space:pre-wrap}
+.rnav{display:flex;align-items:center;gap:16px;margin-top:6px}.rnav span{opacity:.8;font-weight:800}
+.reveal .btn.ghost{background:rgba(255,255,255,.15);color:#fff}
+.confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.confetti span{position:absolute;top:-40px;animation:fall 4.5s linear infinite}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+.otd{position:relative;border-radius:var(--r);overflow:hidden;box-shadow:var(--sh);display:block;width:100%;padding:0;background:#222}
+.otd img{width:100%;height:240px;object-fit:cover;display:block}
+.otd .cap{position:absolute;left:0;right:0;bottom:0;padding:40px 16px 14px;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;text-align:left}
+.otd .cap b{font-size:18px;display:block}
+.sharebtn{display:inline-flex;align-items:center;gap:6px}
+.bday-hero .btn.ghost{background:rgba(0,0,0,.22);color:#fff}

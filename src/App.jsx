@@ -14,7 +14,15 @@ import { apiJSON } from './api.js';
 
 const TABS = [['home', '🏠', 'Home'], ['todo', '✅', 'To-do'], ['plans', '📅', 'Plans'], ['photos', '📸', 'Photos'], ['wall', '💬', 'Wall'], ['more', '✨', 'More']];
 // links shared into the app (Android share sheet) or opened from a notification
-const START = (() => { const q = new URLSearchParams(location.search); const share = (q.get('url') || q.get('text')) ? { title: q.get('title') || '', text: q.get('text') || '', url: q.get('url') || '' } : null; const tab = share ? 'todo' : (q.get('tab') || ''); if (location.search) history.replaceState(null, '', '/'); return { share, tab }; })();
+const START = (() => {
+  const q = new URLSearchParams(location.search);
+  // invite links carry the family code (?join=) and where to land afterwards (?go=bday:<id>); kept until used
+  try { if (q.get('join')) localStorage.setItem('fam_join', q.get('join').toUpperCase().slice(0, 20)); if (q.get('go')) localStorage.setItem('fam_go', q.get('go').slice(0, 60)); } catch (e) { /* private mode */ }
+  const share = (q.get('url') || q.get('text')) ? { title: q.get('title') || '', text: q.get('text') || '', url: q.get('url') || '' } : null;
+  const tab = share ? 'todo' : (q.get('tab') || '');
+  if (location.search) history.replaceState(null, '', '/');
+  return { share, tab };
+})();
 
 export default function App() {
   const s = useStore();
@@ -32,7 +40,7 @@ function deviceName() {
 
 function Shell() {
   useExt();
-  const { me, members, events, family, actions, access, todos } = useStore(); const { open } = useSheet();
+  const { me, members, events, family, actions, access, todos, photos } = useStore(); const { open } = useSheet();
   const [tab, setTab] = useState(TABS.some(t => t[0] === START.tab) ? START.tab : 'home'); const [share, setShare] = useState(START.share);
   const [hub, setHub] = useState(localStorage.getItem('fam_hub') === '1');
   const setHubMode = on => { localStorage.setItem('fam_hub', on ? '1' : '0'); setHub(on); window.scrollTo(0, 0); if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }; const [sub, setSub] = useState(''); const [plansView, setPlansView] = useState('events');
@@ -43,13 +51,15 @@ function Shell() {
   useEffect(() => { loadWeather(places); if (prefs.prayer) loadPrayer(places); }, [placeKey, prefs.prayer]);
   useEffect(() => { loadFx(baseCurrency(me)); }, [me && me.cc, prefs.base]);
   // keep the server's copy of birthdays + plans fresh for the 07:00 digest notification
-  const openTodos = todos.filter(t => !t.done && t.due).map(t => ({ title: t.title, due: t.due, who: (members.find(m => m.id === t.assignee) || {}).name ? first(members.find(m => m.id === t.assignee).name) : '' }));
-  const stateSig = JSON.stringify([members.map(m => [m.name, m.birthday, m.tz, m.city]), events.map(e => [e.title, e.start]), openTodos]);
+  const openTodos = todos.filter(t => !t.done && t.due).map(t => ({ title: t.title, due: t.due, assignee: t.assignee || '', who: (members.find(m => m.id === t.assignee) || {}).name ? first(members.find(m => m.id === t.assignee).name) : '' }));
+  const thisYear = new Date().getFullYear() + '';
+  const memories = photos.reduce((a, p) => { if (p.takenAt && p.takenAt.slice(0, 4) < thisYear) { const k = p.takenAt.slice(5); a[k] = (a[k] || 0) + 1; } return a; }, {});
+  const stateSig = JSON.stringify([members.map(m => [m.id, m.name, m.birthday, m.tz, m.city]), events.map(e => [e.title, e.start]), openTodos, memories]);
   useEffect(() => {
     if (!members.length) return;
     const t = setTimeout(() => {
       if (localStorage.getItem('fam_stateSig') === stateSig) return;
-      apiJSON('/api/state', { members: members.map(m => ({ name: m.name, birthday: m.birthday, tz: m.tz, city: m.city })), events: events.map(e => ({ title: e.title, start: e.start })), todos: openTodos })
+      apiJSON('/api/state', { members: members.map(m => ({ id: m.id, name: m.name, birthday: m.birthday, tz: m.tz, city: m.city })), events: events.map(e => ({ title: e.title, start: e.start })), todos: openTodos, memories })
         .then(() => localStorage.setItem('fam_stateSig', stateSig)).catch(() => {});
     }, 4000);
     return () => clearTimeout(t);
@@ -75,11 +85,17 @@ function Shell() {
     log(); document.addEventListener('visibilitychange', log);
     return () => document.removeEventListener('visibilitychange', log);
   }, [me && me.id, access && access.locOn]);
+  // invite / notification links: ?go=bday:<id> opens that person's birthday page
+  useEffect(() => {
+    if (!me) return;
+    let g = ''; try { g = localStorage.getItem('fam_go') || ''; localStorage.removeItem('fam_go'); } catch (e) { /* */ }
+    if (/^bday:[\w-]+$/.test(g)) setTimeout(() => go('plans', g), 300);
+  }, [me && me.id]);
   // other screens can jump here, e.g. a holiday row opens its trip planner
   useEffect(() => {
     const h = e => go(e.detail.tab, e.detail.view);
     window.addEventListener('fam:go', h);
-    const sw = e => e.data && e.data.tab && go(e.data.tab);
+    const sw = e => { const d = e.data || {}; if (d.go && /^bday:[\w-]+$/.test(d.go)) go('plans', d.go); else if (d.tab) go(d.tab); };
     if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', sw);
     return () => { window.removeEventListener('fam:go', h); if (navigator.serviceWorker) navigator.serviceWorker.removeEventListener('message', sw); };
   }, []);

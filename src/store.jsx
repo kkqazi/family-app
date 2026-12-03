@@ -20,7 +20,7 @@ export function StoreProvider({ children }) {
   const [famExists, setFamExists] = useState(undefined);
   const [family, setFamily] = useState(null);
   const [invite, setInvite] = useState(null);
-  const [data, setData] = useState({ members: [], events: [], ideas: [], posts: [], photos: [], tripItems: [], todos: [], accessList: [], visits: [] });
+  const [data, setData] = useState({ members: [], events: [], ideas: [], posts: [], photos: [], tripItems: [], todos: [], wishes: [], accessList: [], visits: [] });
 
   useEffect(() => onAuthStateChanged(auth, u => { setUser(u || null); if (!u) { setAccess(undefined); setFamExists(undefined); } }), []);
 
@@ -37,7 +37,7 @@ export function StoreProvider({ children }) {
     if (!user || !access) return;
     const offs = [onSnapshot(famRef(), s => setFamily(s.exists() ? s.data() : null))];
     offs.push(onSnapshot(item('private', 'invite'), s => setInvite(s.exists() ? s.data().code : null), () => setInvite(null)));
-    ['members', 'events', 'ideas', 'posts', 'photos', 'tripItems', 'todos'].forEach(name => {
+    ['members', 'events', 'ideas', 'posts', 'photos', 'tripItems', 'todos', 'wishes'].forEach(name => {
       offs.push(onSnapshot(col(name), snap => {
         const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         setData(prev => ({ ...prev, [name]: list }));
@@ -130,10 +130,27 @@ export function StoreProvider({ children }) {
     deleteIdea: id => deleteDoc(item('ideas', id)),
     vote(idea) { const has = (idea.votes || []).includes(by); return updateDoc(item('ideas', idea.id), { votes: has ? arrayRemove(by) : arrayUnion(by) }); },
     /* ---- photos ---- */
-    async uploadPhoto(blob, caption) {
+    // takenAt = the date the photo was taken (for "On this day"); quiet = don't notify (batch uploads notify once)
+    async uploadPhoto(blob, caption, takenAt, quiet) {
       const r = await api('/api/photos', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob });
-      await setDoc(item('photos', r.id), { fileId: r.id, url: r.url, caption: caption || '', by, createdAt: serverTimestamp() });
-      announce('photos', r.id);
+      await setDoc(item('photos', r.id), { fileId: r.id, url: r.url, caption: caption || '', takenAt: takenAt || '', by, createdAt: serverTimestamp() });
+      if (!quiet) announce('photos', r.id);
+      return r.id;
+    },
+    announcePhotos: (id, n) => apiJSON('/api/notify', { c: 'photos', id, n }).catch(() => {}),
+    setPhotoDate: (id, takenAt) => updateDoc(item('photos', id), { takenAt }),
+    /* ---- birthday wishes (secret until the day) ---- */
+    async uploadMedia(file) { return api('/api/media', { method: 'POST', headers: { 'content-type': file.type || 'video/mp4' }, body: file }); },
+    async addWish(d) {
+      const id = uid();
+      await setDoc(item('wishes', id), { for: d.for, day: d.day, text: d.text || '', pic: d.pic || '', video: d.video || '', videoType: d.videoType || '', by, createdAt: serverTimestamp() });
+      announce('wishes', id);
+      return id;
+    },
+    editWish: (id, d) => updateDoc(item('wishes', id), d),
+    async deleteWish(w) {
+      if (w.video) { try { await api(w.video, { method: 'DELETE' }); } catch (e) { /* already gone */ } }
+      await deleteDoc(item('wishes', w.id));
     },
     async deletePhoto(p) {
       try { await api('/api/photo/' + (p.fileId || p.id), { method: 'DELETE' }); } catch (e) { /* already gone */ }

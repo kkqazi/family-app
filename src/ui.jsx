@@ -26,9 +26,9 @@ const ToastCtx = createContext(null);
 export const useToast = () => useContext(ToastCtx);
 
 export function Overlays({ children }) {
-  const [sheet, setSheet] = useState(null);
+  const [sheet, setSheet] = useState(null); const [full, setFull] = useState(false);
   const [toast, setToast] = useState('');
-  const open = useCallback(node => setSheet(node), []);
+  const open = useCallback((node, o) => { setFull(!!(o && o.full)); setSheet(node); }, []);
   const close = useCallback(() => setSheet(null), []);
   const show = useCallback(msg => { setToast(msg); clearTimeout(show.t); show.t = setTimeout(() => setToast(''), 2800); }, []);
   useEffect(() => { document.body.style.overflow = sheet ? 'hidden' : ''; }, [sheet]);
@@ -36,7 +36,8 @@ export function Overlays({ children }) {
     <SheetCtx.Provider value={{ open, close }}>
       <ToastCtx.Provider value={show}>
         {children}
-        {sheet && <div className="ov" onClick={e => { if (e.target === e.currentTarget) close(); }}><div className="sheet"><div className="grab" />{sheet}</div></div>}
+        {sheet && !full && <div className="ov" onClick={e => { if (e.target === e.currentTarget) close(); }}><div className="sheet"><div className="grab" />{sheet}</div></div>}
+        {sheet && full && <div className="ovfull">{sheet}</div>}
         {toast && <div className="toast">{toast}</div>}
       </ToastCtx.Provider>
     </SheetCtx.Provider>

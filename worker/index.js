@@ -1,6 +1,6 @@
 /* Family App — Cloudflare Worker
  * Serves the app, and the /api/* routes: photos (R2), push notifications (Web Push, self-generated VAPID keys),
- * local news (Google News RSS), and an hourly cron that sends the 07:00 UK birthday digest.
+ * local news, and an hourly cron that sends each person a summary at 08:00 their local time.
  * Sign-in is Firebase Auth: every /api call carries the user's Firebase ID token, checked here.
  */
 import { createRemoteJWKSet, jwtVerify } from 'jose';
@@ -74,9 +74,9 @@ async function allSubs(env) {
   } while (cursor);
   return out;
 }
-async function pushAll(env, msg, exceptMemberId, onlyUids, onlyMembers) {
+async function pushAll(env, msg, exceptMemberId, onlyUids, onlyMembers, alsoExcept) {
   const keys = await vapid(env);
-  const people = (await allSubs(env)).filter(p => p.memberId !== exceptMemberId && (!onlyUids || onlyUids.includes(p.uid)) && (!onlyMembers || onlyMembers.includes(p.memberId)));
+  const people = (await allSubs(env)).filter(p => p.memberId !== exceptMemberId && (!alsoExcept || p.memberId !== alsoExcept) && (!onlyUids || onlyUids.includes(p.uid)) && (!onlyMembers || onlyMembers.includes(p.memberId)));
   let sent = 0;
   for (const p of people) {
     const keep = [];
@@ -165,28 +165,66 @@ function ymd(tz, d) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false }).formatToParts(d).map(x => [x.type, x.value]));
   return { iso: `${p.year}-${p.month}-${p.day}`, h: (+p.hour) % 24 };
 }
-async function digest(env, force) {
-  const now = new Date(), uk = ymd(TZ, now);
-  if (!force && uk.h !== 7) return 'not 7am';
-  const mark = `digest/${uk.iso}`;
-  if (!force && await env.BUCKET.head(mark)) return 'already sent';
+// Each person gets their summary at 08:00 in their own time zone (not 07:00 UK, which is 02:00 in Toronto)
+async function digest(env, force, onlyUid) {
   const s = await env.BUCKET.get('state/family.json');
   if (!s) return 'no state yet';
-  const { members = [], events = [], todos = [] } = await s.json();
-  const tom = new Date(now.getTime() + 86400000), lines = [];
+  const st = await s.json(), now = new Date(), out = [];
+  const people = (await allSubs(env)).filter(p => !onlyUid || p.uid === onlyUid);
+  for (const p of people) {
+    const me = (st.members || []).find(x => x.id === p.memberId) || {};
+    const tz = me.tz || TZ, loc = ymd(tz, now);
+    if (!force && loc.h !== 8) continue;
+    const mark = `digest/${p.uid}/${loc.iso}`;
+    if (!force && await env.BUCKET.head(mark)) continue;
+    if (!force) await env.BUCKET.put(mark, '1');
+    const lines = dayLines(st, me, tz, now);
+    if (lines.length) { await pushAll(env, { title: 'Family today', body: lines.join('\n'), url: '/' }, null, [p.uid]); out.push({ who: me.name || p.uid, lines }); }
+  }
+  return out.length ? out : 'nothing to send';
+}
+export function dayLines(st, me, tz, now) {
+  const { members = [], events = [], todos = [], memories = {} } = st;
+  const day = d => ymd(tz, new Date(now.getTime() + d * 86400000)).iso;
+  const today = day(0), tom = day(1), in3 = day(3), lines = [];
   members.forEach(m => {
     if (!m.birthday) return;
-    const md = m.birthday.slice(5), tz = m.tz || TZ;
-    if (md === ymd(tz, now).iso.slice(5)) lines.push(`🎂 Today: ${m.name}'s birthday${m.city ? ' (' + m.city + ')' : ''}`);
-    else if (md === ymd(tz, tom).iso.slice(5)) lines.push(`🎁 Tomorrow: ${m.name}'s birthday`);
+    const md = m.birthday.slice(5), mine = m.id && m.id === me.id, nm = m.name.split(' ')[0];
+    if (md === today.slice(5)) lines.push(mine ? '🎂 Happy birthday! Your family has left you wishes — open the app 🎁' : `🎂 Today is ${nm}'s birthday — open the wishes 🎉`);
+    else if (!mine && md === tom.slice(5)) lines.push(`🎁 ${nm}'s birthday is tomorrow — add your wish`);
+    else if (!mine && md === in3.slice(5)) lines.push(`🎁 ${nm}'s birthday is in 3 days — add your wish`);
   });
-  const t1 = ymd(TZ, tom).iso;
-  events.forEach(e => { if (e.start === uk.iso) lines.push(`📅 Today: ${e.title}`); else if (e.start === t1) lines.push(`📅 Tomorrow: ${e.title}`); });
-  todos.forEach(t => { if (t.due && t.due <= uk.iso) lines.push(`📝 ${t.due < uk.iso ? 'Overdue' : 'Due today'}: ${t.title}${t.who ? ' (' + t.who + ')' : ''}`); });
-  await env.BUCKET.put(mark, '1');
-  if (!lines.length) return 'nothing today';
-  await pushAll(env, { title: 'Family today', body: lines.join('\n'), url: '/' });
+  events.forEach(e => { if (e.start === today) lines.push(`📅 Today: ${e.title}`); else if (e.start === tom) lines.push(`📅 Tomorrow: ${e.title}`); });
+  todos.forEach(t => { if (t.due && t.due <= today && (!t.assignee || t.assignee === me.id)) lines.push(`📝 ${t.due < today ? 'Overdue' : 'Due today'}: ${t.title}${t.who ? ' (' + t.who + ')' : ''}`); });
+  const n = memories[today.slice(5)];
+  if (n) lines.push(`📸 ${n} family ${n === 1 ? 'photo' : 'photos'} taken on this day in past years`);
   return lines;
+}
+
+async function mayDelete(env, me, key) {
+  const h = await env.BUCKET.head(key);
+  if (!h) return true;
+  if ((h.customMetadata || {}).uid === me.uid) return true;
+  const fam = fields(await fsGet(env, me.token, 'families/main'));
+  return (fam.admins || []).includes(me.uid);
+}
+
+async function serveMedia(env, req, key) {
+  const head = await env.BUCKET.head(key);
+  if (!head) return new Response('Not found', { status: 404 });
+  const size = head.size, type = (head.httpMetadata && head.httpMetadata.contentType) || 'video/mp4';
+  const base = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable' };
+  const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || '');
+  if (r && (r[1] || r[2])) {
+    let start, end;
+    if (r[1] === '') { start = Math.max(0, size - +r[2]); end = size - 1; }
+    else { start = +r[1]; end = r[2] ? Math.min(+r[2], size - 1) : size - 1; }
+    if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+    const o = req.method === 'HEAD' ? null : await env.BUCKET.get(key, { range: { offset: start, length: end - start + 1 } });
+    return new Response(o ? o.body : null, { status: 206, headers: { ...base, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': String(end - start + 1) } });
+  }
+  const o = req.method === 'HEAD' ? null : await env.BUCKET.get(key);
+  return new Response(o ? o.body : null, { status: 200, headers: { ...base, 'content-length': String(size) } });
 }
 
 /* ---------- routes ---------- */
@@ -200,6 +238,9 @@ async function api(req, env, ctx, url) {
     if (!o) return new Response('Not found', { status: 404 });
     return new Response(o.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable' } });
   }
+  // public: wish videos, served by unguessable id with byte-range support (Safari needs it to play video)
+  let vm = p.match(/^\/api\/media\/([A-Za-z0-9_-]{10,40})$/);
+  if (vm && (m === 'GET' || m === 'HEAD')) return serveMedia(env, req, 'media/' + vm[1]);
   // public health check for the news sources (fixed place, no family data)
   if (p === '/api/news-check' && m === 'GET') {
     const r = await news((url.searchParams.get('place') || 'Milton Keynes').slice(0, 60), ctx, true);
@@ -222,7 +263,18 @@ async function api(req, env, ctx, url) {
     await env.BUCKET.put('photos/' + id + '.jpg', req.body, { httpMetadata: { contentType: 'image/jpeg' }, customMetadata: { uid: me.uid, by: me.memberId } });
     return json({ id, url: '/api/photo/' + id });
   }
-  if (mm && m === 'DELETE') { await env.BUCKET.delete('photos/' + mm[1] + '.jpg'); return json({ ok: true }); }
+  if (mm && m === 'DELETE') { if (!(await mayDelete(env, me, 'photos/' + mm[1] + '.jpg'))) return err(403, 'Only the person who added it or an admin'); await env.BUCKET.delete('photos/' + mm[1] + '.jpg'); return json({ ok: true }); }
+  if (p === '/api/media' && m === 'POST') {
+    const len = +(req.headers.get('content-length') || 0);
+    if (!len) return err(411, 'Size unknown');
+    if (len > 95 * 1024 * 1024) return err(413, 'Video too large — keep it under about a minute');
+    const ct = (req.headers.get('content-type') || '').split(';')[0];
+    if (!/^(video|audio)\//.test(ct)) return err(415, 'Not a video');
+    const id = b64u(crypto.getRandomValues(new Uint8Array(16)));
+    await env.BUCKET.put('media/' + id, req.body, { httpMetadata: { contentType: ct }, customMetadata: { uid: me.uid, by: me.memberId } });
+    return json({ id, url: '/api/media/' + id, type: ct });
+  }
+  if (vm && m === 'DELETE') { if (!(await mayDelete(env, me, 'media/' + vm[1]))) return err(403, 'Only the person who added it or an admin'); await env.BUCKET.delete('media/' + vm[1]); return json({ ok: true }); }
 
   if (p === '/api/news' && m === 'GET') {
     const place = (url.searchParams.get('place') || '').trim().slice(0, 60);
@@ -253,8 +305,8 @@ async function api(req, env, ctx, url) {
 
   // Something new was added: read it from the database (as the caller) and tell everyone else
   if (p === '/api/notify' && m === 'POST') {
-    const { c, id, assigned } = await req.json();
-    if (!['posts', 'photos', 'events', 'ideas', 'tripItems', 'todos'].includes(c) || !/^[A-Za-z0-9_-]{4,60}$/.test(id || '')) return err(400, 'Bad request');
+    const { c, id, assigned, n } = await req.json();
+    if (!['posts', 'photos', 'events', 'ideas', 'tripItems', 'todos', 'wishes'].includes(c) || !/^[A-Za-z0-9_-]{4,60}$/.test(id || '')) return err(400, 'Bad request');
     const doc = await fsGet(env, me.token, `families/main/${c}/${id}`);
     if (!doc) return err(404, 'Not found');
     const d = fields(doc);
@@ -268,8 +320,15 @@ async function api(req, env, ctx, url) {
       else if (!assigned) ctx.waitUntil(pushAll(env, { title: `📝 ${who} added to ${lists[d.list] || lists.other}`, body: String(d.title).slice(0, 160) + due, url: '/?tab=todo' }, me.memberId));
       return json({ ok: true });
     }
+    if (c === 'wishes') {
+      // keep the surprise: never tell the birthday person, never show the message itself
+      const f = fields(await fsGet(env, me.token, `families/main/members/${d.for}`)), name = String(f.name || 'the birthday').split(' ')[0];
+      ctx.waitUntil(pushAll(env, { title: `🎁 ${who} left a birthday wish for ${name}`, body: `Add yours before ${dmy(d.day)} — it stays secret until the day`, url: '/?go=bday:' + d.for }, me.memberId, null, null, null, d.for));
+      return json({ ok: true });
+    }
+    const many = Math.min(+n || 1, 500);
     const msg = c === 'posts' ? { title: `📣 ${who} posted`, body: String(d.text || '').slice(0, 180) }
-      : c === 'photos' ? { title: `📸 ${who} added a photo`, body: d.caption || 'New photo in the family album' }
+      : c === 'photos' ? (many > 1 ? { title: `📸 ${who} shared ${many} photos`, body: 'New photos in the family album' } : { title: `📸 ${who} added a photo`, body: d.caption || 'New photo in the family album' })
       : c === 'events' ? { title: `📅 New plan: ${d.title}`, body: [dmy(d.start), d.end ? '→ ' + dmy(d.end) : '', d.place || '', '· added by ' + who].join(' ').trim() }
       : c === 'tripItems' ? await (async () => {
           const trip = String(fields(await fsGet(env, me.token, `families/main/events/${d.trip}`)).title || 'the trip');
@@ -314,13 +373,14 @@ async function api(req, env, ctx, url) {
   // The app keeps a small copy of names, birthdays and plans here for the 07:00 digest
   if (p === '/api/state' && m === 'POST') {
     const body = await req.json();
-    const members = (body.members || []).slice(0, 500).map(x => ({ name: String(x.name || '').slice(0, 80), birthday: String(x.birthday || '').slice(0, 10), tz: String(x.tz || ''), city: String(x.city || '').slice(0, 60) }));
+    const members = (body.members || []).slice(0, 500).map(x => ({ id: String(x.id || '').slice(0, 40), name: String(x.name || '').slice(0, 80), birthday: String(x.birthday || '').slice(0, 10), tz: String(x.tz || ''), city: String(x.city || '').slice(0, 60) }));
+    const memories = {}; Object.entries(body.memories || {}).slice(0, 400).forEach(([k, v]) => { if (/^\d{2}-\d{2}$/.test(k)) memories[k] = Math.min(+v || 0, 9999); });
     const events = (body.events || []).slice(0, 500).map(x => ({ title: String(x.title || '').slice(0, 120), start: String(x.start || '').slice(0, 10) }));
-    const todos = (body.todos || []).slice(0, 300).map(x => ({ title: String(x.title || '').slice(0, 120), due: String(x.due || '').slice(0, 10), who: String(x.who || '').slice(0, 40) }));
-    await env.BUCKET.put('state/family.json', JSON.stringify({ members, events, todos, at: Date.now() }));
+    const todos = (body.todos || []).slice(0, 300).map(x => ({ title: String(x.title || '').slice(0, 120), due: String(x.due || '').slice(0, 10), who: String(x.who || '').slice(0, 40), assignee: String(x.assignee || '').slice(0, 40) }));
+    await env.BUCKET.put('state/family.json', JSON.stringify({ members, events, todos, memories, at: Date.now() }));
     return json({ ok: true });
   }
-  if (p === '/api/digest/test' && m === 'POST') return json({ result: await digest(env, true) });
+  if (p === '/api/digest/test' && m === 'POST') return json({ result: await digest(env, true, me.uid) });
 
   return err(404, 'Unknown route');
 }

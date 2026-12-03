@@ -18,6 +18,7 @@ export default function Auth() {
   const [mode, setMode] = useState('start'); // start | signup | signin
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [pw, setPw] = useState('');
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [msg, setMsg] = useState('');
+  const invited = (() => { try { return !!localStorage.getItem('fam_join'); } catch (e) { return false; } })();
 
   async function google() {
     setErr(''); setBusy(true);
@@ -50,6 +51,7 @@ export default function Auth() {
         <p>Birthdays, photos, plans and news — from Toronto to Glasgow, all in one place.</p>
       </div>
       <div className="authcard">
+        {invited && mode === 'start' && <div className="okmsg" style={{ marginTop: 0, marginBottom: 14 }}>💌 You’ve been invited to the family app. Sign in once — the family code is already filled in for you.</div>}
         {mode === 'start' && <>
           <button className="btn google" onClick={google} disabled={busy}><GoogleG /> Continue with Google</button>
           <div className="or"><span>or</span></div>
@@ -71,7 +73,7 @@ export default function Auth() {
         {err && <div className="err">{err}</div>}
         {msg && <div className="okmsg">{msg}</div>}
       </div>
-      <p className="fine">Private to our family. You’ll need the family code from Khurram to join.</p>
+      <p className="fine">Private to our family — only people with an invite can join.</p>
     </div>
   );
 }

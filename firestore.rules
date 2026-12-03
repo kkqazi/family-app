@@ -8,7 +8,7 @@ service cloud.firestore {
     function isAdmin() { return signedIn() && exists(famPath()) && request.auth.uid in get(famPath()).data.admins; }
     function myMember() { return get(accPath(request.auth.uid)).data.memberId; }
     function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
-    function content(c) { return c in ['events', 'ideas', 'posts', 'photos', 'tripItems', 'todos']; }
+    function content(c) { return c in ['events', 'ideas', 'posts', 'photos', 'tripItems', 'todos', 'wishes']; }
 
     // Family record: name + admin list. Readable by anyone signed in (so the app knows it exists); code is NOT here.
     match /families/main {

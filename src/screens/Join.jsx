@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { signOut } from 'firebase/auth';
 import { auth } from '../fb.js';
 import { useStore } from '../store.jsx';
@@ -15,7 +15,16 @@ const SEED = [['Arij Ghufran', T], ['Maham Arif', T], ['Saim Ghufran', T], ['Ama
 
 export default function Join() {
   const { user, access, famExists, members, actions } = useStore();
-  const [code, setCode] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const linked = (() => { try { return localStorage.getItem('fam_join') || ''; } catch (e) { return ''; } })();
+  const [code, setCode] = useState(linked); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [tried, setTried] = useState(false);
+  // came from an invite link → join straight away, no typing
+  useEffect(() => {
+    if (famExists && access === null && linked && !tried) {
+      setTried(true); setBusy(true);
+      actions.join(linked).then(() => { try { localStorage.removeItem('fam_join'); } catch (e) { /* */ } })
+        .catch(() => setErr('That invite link has expired. Ask for a new one, or type the family code.')).finally(() => setBusy(false));
+    }
+  }, [famExists, access, linked, tried]);
   const [famName, setFamName] = useState('The Qazi & Ghufran Family');
   const [mine, setMine] = useState(4);
   const [newMe, setNewMe] = useState(false); const [nm, setNm] = useState(user.displayName || ''); const [city, setCity] = useState(null);
@@ -40,8 +49,8 @@ export default function Join() {
   // 2) Family exists, I haven't joined → family code
   if (!access) {
     return <div className="auth"><div className="authcard">{head}
-      <h2>Join the family</h2>
-      <p className="muted">Enter the family code Khurram sent you.</p>
+      <h2>{busy && linked && !err ? 'Joining the family…' : 'Join the family'}</h2>
+      <p className="muted">{linked && !err ? 'Using the code from your invite link.' : 'Enter the family code from your invite.'}</p>
       <input className="f code" value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="ABCD-1234" autoCapitalize="characters" />
       <button className="btn block" style={{ marginTop: 14 }} disabled={busy || code.trim().length < 4} onClick={async () => { setBusy(true); setErr(''); try { await actions.join(code); } catch (e) { setErr('That code wasn’t accepted. Check it with Khurram.'); } setBusy(false); }}>{busy ? 'Checking…' : 'Join'}</button>
       {err && <div className="err">{err}</div>}

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useStore } from '../store.jsx';
 import { Avatar, Card, Empty, useSheet, useToast } from '../ui.jsx';
 import { EventForm } from './forms.jsx';
+import { shareOut, inviteLink } from '../share.js';
 import { resize, dmy, first, myToday, daysBetween, parseISO, isoOf, DAYS, ago, tsMs, EVENT_TYPES } from '../util.js';
 
 /* Shared trip planner for a holiday or visit:
@@ -39,7 +40,7 @@ function Linkify({ text }) {
 }
 
 export default function TripPage({ id, back }) {
-  const { events, tripItems, members, me, isAdmin } = useStore(); const { open } = useSheet();
+  const { events, tripItems, members, me, isAdmin, invite } = useStore(); const { open } = useSheet(); const toast = useToast();
   const [tab, setTab] = useState('places');
   const trip = events.find(e => e.id === id);
   if (!trip) return <>{back}<Card><Empty>This plan isn’t here any more — it may have been deleted.</Empty></Card></>;
@@ -59,6 +60,11 @@ export default function TripPage({ id, back }) {
         <button className="btn sm ghost" onClick={() => open(<EventForm event={trip} />)}>✏️ Edit trip</button>
         {(isAdmin || (me && trip.by === me.id)) && <button className="btn sm ghost" onClick={() => open(<DeleteTrip trip={trip} />)}>🗑 Delete</button>}
         <a className="btn sm ghost" href={mapsSearch(trip.place || trip.title)} target="_blank" rel="noopener">📍 Map</a>
+        <button className="btn sm ghost" onClick={async () => {
+          const top = places.slice().sort((a, b) => (b.votes || []).length - (a.votes || []).length).slice(0, 5).map(p => '• ' + p.title).join('\n');
+          const text = `${ic} ${trip.title}\n${dmy(trip.start)}${trip.end && trip.end !== trip.start ? ' → ' + dmy(trip.end) : ''}${trip.place ? ' · ' + trip.place : ''}${going.length ? '\nGoing: ' + going.map(m => first(m.name)).join(', ') : ''}${top ? '\n\nOn the plan:\n' + top : ''}\n\nSee the full plan and add ideas:`;
+          if ((await shareOut({ text, url: inviteLink(invite), title: trip.title })) === 'whatsapp') toast('Opening WhatsApp…');
+        }}>↗︎ Share</button>
       </div>
     </div>
     <div className="seg">

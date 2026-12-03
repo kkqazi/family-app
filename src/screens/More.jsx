@@ -7,6 +7,7 @@ import { Avatar, Card, Empty, useExt, useToast, useSheet } from '../ui.jsx';
 import { Slot, PrayerCard } from './blocks.jsx';
 import { MoneyCard, CurrencyPicker, CheatSheet, useCurrencyPrefs, FX_POPULAR, curFlag, money } from '../money.jsx';
 import { PicEditor } from './forms.jsx';
+import { InviteButton } from './Invite.jsx';
 import { mapLink } from '../location.js';
 import { first, flag, ago, callWindows, prefs, savePrefs, baseCurrency, CURRENCIES, IDEA_CATS, tsMs, isStandalone, isIOS, lsGet, lsSet } from '../util.js';
 import { ext, loadNews, convert, loadFx } from '../ext.js';
@@ -164,7 +165,7 @@ function Settings({ refresh }) {
         <label className="l">Family code (send this to relatives)</label>
         <div className="codebox">{invite || '…'}</div>
         <div className="acts" style={{ justifyContent: 'flex-start' }}>
-          <button className="btn sm" onClick={async () => { const msg = `Join our family app 💚\n1) Open ${location.origin}\n2) Add it to your Home Screen\n3) Sign in and enter the family code: ${invite}`; if (navigator.share) { try { await navigator.share({ text: msg }); } catch (e) { /* cancelled */ } } else { await navigator.clipboard.writeText(msg); toast('Invite copied — paste it into WhatsApp'); } }}>Share invite</button>
+          <InviteButton className="btn sm" label="Share invite" />
           <button className="btn sm ghost" style={{ marginLeft: 8 }} onClick={async () => { await actions.newInviteCode(); toast('New code made — the old one no longer works'); }}>New code</button>
         </div>
         <label className="l" style={{ marginTop: 18 }}>Join log · newest first ({all.length}) · only admins see this</label>

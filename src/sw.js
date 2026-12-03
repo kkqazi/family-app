@@ -22,8 +22,8 @@ self.addEventListener('notificationclick', event => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || '/';
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-    const tab = new URL(url, self.location.origin).searchParams.get('tab');
-    for (const c of list) { if ('focus' in c) { if (tab) c.postMessage({ tab }); return c.focus(); } }
+    const q = new URL(url, self.location.origin).searchParams, tab = q.get('tab'), go = q.get('go');
+    for (const c of list) { if ('focus' in c) { if (tab || go) c.postMessage({ tab, go }); return c.focus(); } }
     return self.clients.openWindow(url);
   }));
 });
