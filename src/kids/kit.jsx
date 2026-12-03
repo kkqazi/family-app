@@ -9,17 +9,21 @@ let voice = null;
 const GOOD = /natural|neural|premium|enhanced|siri|online/i;
 const NICE = /serena|stephanie|kate|martha|libby|sonia|maisie|ryan|thomas|arthur|daniel|jamie|google uk english|samantha|ava|zoe|evan|nathan/i;
 const NOVELTY = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley/i;
+const quality = v => { const u = (v.voiceURI || '') + ' ' + v.name; return /premium/i.test(u) ? 'Premium' : /enhanced|neural|natural/i.test(u) ? 'Enhanced' : /compact/i.test(u) ? 'Basic' : ''; };
+export const voiceId = v => v.voiceURI || v.name + '|' + v.lang;
 export function rankVoices() {
   let vs = []; try { vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; } catch (e) { /* */ }
-  const score = v => (GOOD.test(v.name) ? 60 : 0) + (NICE.test(v.name) ? 20 : 0) + (/en-GB/i.test(v.lang) ? 15 : /^en/i.test(v.lang) ? 5 : -100) + (NOVELTY.test(v.name) ? -80 : 0) + (v.localService === false ? 4 : 0);
-  return vs.filter(v => /^en/i.test(v.lang)).map(v => ({ v, s: score(v) })).sort((a, b) => b.s - a.s).map(x => x.v);
+  const score = v => ({ Premium: 80, Enhanced: 60, Basic: 0, '': 0 }[quality(v)]) + (GOOD.test(v.name) ? 20 : 0) + (NICE.test(v.name) ? 20 : 0) + (/en-GB/i.test(v.lang) ? 15 : /^en/i.test(v.lang) ? 5 : -100) + (NOVELTY.test(v.name) ? -80 : 0) + (v.localService === false ? 4 : 0);
+  const seen = new Set();
+  return vs.filter(v => /^en/i.test(v.lang)).filter(v => { const k = voiceId(v); if (seen.has(k)) return false; seen.add(k); return true; })
+    .map(v => ({ v, s: score(v) })).sort((a, b) => b.s - a.s).map(x => x.v);
 }
 function pickVoice() {
   const all = rankVoices(), chosen = localStorage.getItem('fam_voice');
-  voice = (chosen && all.find(v => v.name === chosen)) || all[0] || null;
+  voice = (chosen && (all.find(v => voiceId(v) === chosen) || all.find(v => v.name === chosen))) || all[0] || null;
 }
 if (typeof window !== 'undefined' && window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-export function setVoice(name) { localStorage.setItem('fam_voice', name); pickVoice(); }
+export function setVoice(id) { localStorage.setItem('fam_voice', id); pickVoice(); }
 export function say(text, rate) {
   try {
     if (!window.speechSynthesis || !text) return;
@@ -37,19 +41,25 @@ export function say(text, rate) {
 }
 export function VoicePicker() {
   const [list, setList] = useState(() => rankVoices());
-  const [cur, setCur] = useState(() => (voice && voice.name) || '');
+  const [cur, setCur] = useState(() => (voice && voiceId(voice)) || '');
   const [rate, setRate] = useState(() => +localStorage.getItem('fam_voice_rate') || 0.96);
-  useEffect(() => { const t = setTimeout(() => setList(rankVoices()), 400); return () => clearTimeout(t); }, []);
+  const [all, setAll] = useState(false); const [q, setQ] = useState('');
+  const reload = () => { pickVoice(); setList(rankVoices()); setCur((voice && voiceId(voice)) || ''); };
+  useEffect(() => { const t = setTimeout(reload, 400); const h = () => reload(); try { speechSynthesis.addEventListener('voiceschanged', h); } catch (e) { /* */ } return () => { clearTimeout(t); try { speechSynthesis.removeEventListener('voiceschanged', h); } catch (e) { /* */ } }; }, []);
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const shown = list.filter(v => !q || v.name.toLowerCase().includes(q.toLowerCase())).slice(0, all || q ? 200 : 12);
   return <div className="vp">
+    <input className="f" placeholder={`Search ${list.length} English voices (e.g. Arthur)`} value={q} onChange={e => setQ(e.target.value)} />
     {!list.length && <p className="muted">This device has no English voices for the web.</p>}
-    <div className="vp-list">{list.slice(0, 12).map((v, i) => <div key={v.name + v.lang} className={'vp-row' + (v.name === cur ? ' on' : '')}>
-      <button className="grow left" onClick={() => { setVoice(v.name); setCur(v.name); say('Hello Eli! A black hole is a place where gravity is so strong that not even light can escape.'); }}>
-        <b>{v.name.replace(/\s*\(.*\)$/, '')}</b><span className="muted sm"> {v.lang}{i === 0 ? ' · most natural here' : ''}</span></button>
-      {v.name === cur && <span className="pill">Chosen</span>}</div>)}</div>
+    {q && !shown.length && <p className="muted sm" style={{ marginTop: 8 }}>No voice called “{q}” is available to the app on this device yet — see the tip below.</p>}
+    <div className="vp-list">{shown.map((v, i) => { const id = voiceId(v), ql = quality(v); return <div key={id} className={'vp-row' + (id === cur ? ' on' : '')}>
+      <button className="grow left" onClick={() => { setVoice(id); setCur(id); say('Hello Eli! A black hole is a place where gravity is so strong that not even light can escape.'); }}>
+        <b>{v.name.replace(/\s*\(.*\)$/, '')}</b><span className="muted sm"> {v.lang}{ql ? ' · ' + ql : ''}{i === 0 && !q ? ' · most natural here' : ''}</span></button>
+      {id === cur && <span className="pill">Chosen</span>}</div>; })}</div>
+    {!all && !q && list.length > 12 && <button className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => setAll(true)}>Show all {list.length} voices</button>}
     <label className="l" style={{ marginTop: 12 }}>Speed</label>
     <input type="range" min="0.8" max="1.1" step="0.02" value={rate} onChange={e => { setRate(+e.target.value); localStorage.setItem('fam_voice_rate', e.target.value); }} onMouseUp={() => say('This is how fast I will read.')} onTouchEnd={() => say('This is how fast I will read.')} style={{ width: '100%' }} />
-    <p className="muted sm" style={{ marginTop: 10 }}>{ios ? 'For a much more human voice on iPhone or iPad: Settings → Accessibility → Spoken Content → Voices → English → download an “Enhanced” or “Premium” voice (for example Serena or Jamie), then reopen the app and choose it here.' : 'For a more human voice, choose one marked Natural or Online, or install a better English voice in your device’s speech settings.'}</p>
+    <p className="muted sm" style={{ marginTop: 10 }}>{ios ? 'Want a voice that is not listed, like Arthur? On the iPhone or iPad: Settings → Accessibility → Spoken Content → Voices → English → Arthur → download the Enhanced version. Then close the Family app completely (swipe it away) and open it again — new voices only appear after a restart.' : 'For a more human voice, choose one marked Enhanced, Premium or Natural, or install a better English voice in your device’s speech settings, then restart the app.'}</p>
   </div>;
 }
 export const hush = () => { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* */ } };
