@@ -2,10 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from './store.jsx';
 import { Avatar, WorldStrip, useExt, useSheet } from './ui.jsx';
 import WeatherSheet from './screens/Weather.jsx';
-import { House, ListChecks, CalendarDays, Images, MessageCircle, LayoutGrid } from 'lucide-react';
+import { House, ListChecks, CalendarDays, Images, MessageCircle, LayoutGrid, Gamepad2 } from 'lucide-react';
 import Todo from './screens/Todo.jsx';
 import Hub from './screens/Hub.jsx';
 import Kids from './kids/Kids.jsx';
+import Games from './screens/Games.jsx';
 import Auth from './screens/Auth.jsx';
 import Join from './screens/Join.jsx';
 import { Home, Family, Plans, Photos, Wall } from './screens/Main.jsx';
@@ -14,7 +15,7 @@ import { placesOf, DAYS, dmy, isoOf, first, prefs, baseCurrency, isStandalone } 
 import { loadWeather, loadPrayer, loadFx, prayerFor } from './ext.js';
 import { apiJSON } from './api.js';
 
-const TABS = [['home', House, 'Home'], ['todo', ListChecks, 'To-do'], ['plans', CalendarDays, 'Plans'], ['photos', Images, 'Photos'], ['wall', MessageCircle, 'Wall'], ['more', LayoutGrid, 'More']];
+const TABS = [['home', House, 'Home'], ['todo', ListChecks, 'To-do'], ['plans', CalendarDays, 'Plans'], ['photos', Images, 'Photos'], ['games', Gamepad2, 'Games'], ['wall', MessageCircle, 'Wall'], ['more', LayoutGrid, 'More']];
 // links shared into the app (Android share sheet) or opened from a notification
 const START = (() => {
   const q = new URLSearchParams(location.search);
@@ -128,6 +129,7 @@ function Shell() {
       {tab === 'plans' && <Plans view={plansView} setView={setPlansView} />}
       {tab === 'photos' && <Photos />}
       {tab === 'wall' && <Wall />}
+      {tab === 'games' && <Games />}
       {tab === 'more' && <More sub={sub} setSub={setSub} places={places} refresh={refresh} onHub={() => setHubMode(true)} family={<Family places={places} />} />}
     </div></main>
     <nav className="bn"><div className="brand"><img src="/icon-192.png" alt="" />Family</div>{TABS.map(t => <button key={t[0]} className={tab === t[0] ? 'on' : ''} onClick={() => tab === t[0] && t[0] === 'plans' && plansView.startsWith('trip:') ? go('plans', 'events') : go(t[0])}><span className="i">{React.createElement(t[1], { className: 'ico', 'aria-hidden': true })}</span>{t[2]}</button>)}</nav>

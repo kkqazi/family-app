@@ -30,7 +30,7 @@ export function makeSudoku(n, blanks) {
 }
 const PICS = { space: ['☀️', '🌍', '🪐', '🌙', '🚀', '⭐'], dino: ['🦖', '🦕', '🥚', '🌋', '🦴', '🌿'] };
 export function Sudoku({ level, onDone, onHome }) {
-  const opts = level === 'little' ? [['4×4 pictures', 4, 5, 'space']] : [['4×4 easy', 4, 8, null], ['6×6', 6, 16, null], ['9×9 grown-ups', 9, 42, null]];
+  const opts = level === 'little' ? [['4×4 pictures', 4, 8, 'space'], ['6×6 pictures', 6, 14, 'space'], ['6×6 dinosaurs', 6, 18, 'dino']] : [['4×4 easy', 4, 8, null], ['6×6', 6, 16, null], ['9×9 grown-ups', 9, 42, null]];
   const [mode, setMode] = useState(opts.length === 1 ? opts[0] : null);
   const [g, setG] = useState(null); const [sel, setSel] = useState(-1); const [wrong, setWrong] = useState(-1); const [done, setDone] = useState(false); const [errs, setErrs] = useState(0);
   useEffect(() => { if (mode) { const s = makeSudoku(mode[1], mode[2]); setG({ ...s, cur: s.puz.slice(), given: s.puz.map(x => x > 0) }); setDone(false); setErrs(0); setSel(-1); if (level === 'little') say('Fill the empty squares. Every row and column has one of each picture.'); } }, [mode]);
@@ -80,14 +80,24 @@ export function Memory({ level, onDone, onHome }) {
 
 /* ---------------- Numbers: counting (little) / sums within 20 (explorer) ---------------- */
 export function Numbers({ level, onDone, onHome }) {
-  const ROUNDS = level === 'little' ? 5 : 10;
+  const ROUNDS = level === 'little' ? 10 : 12;
   const make = i => {
-    if (level === 'little') { const n = rnd(1, i < 2 ? 5 : 10), e = shuffle(['⭐', '🦖', '🪐', '🍎', '🐟', '🚀'])[0]; const o = shuffle([...new Set([n, Math.max(1, n - 1), Math.min(10, n + 1), rnd(1, 10)])]).slice(0, 3); if (!o.includes(n)) o[0] = n; return { n, e, opts: shuffle(o), q: 'How many?' }; }
-    const add = Math.random() < .6, a = rnd(add ? 1 : 5, add ? 12 : 20), b = add ? rnd(1, Math.min(9, 20 - a)) : rnd(1, Math.min(9, a)), n = add ? a + b : a - b;
-    const o = new Set([n]); while (o.size < 4) o.add(Math.max(0, n + rnd(-3, 3))); return { n, q: `${a} ${add ? '+' : '−'} ${b}`, opts: shuffle([...o]) };
+    if (level === 'little') {
+      const e = shuffle(['⭐', '🦖', '🪐', '🍎', '🐟', '🚀'])[0];
+      if (i < 3) { const n = rnd(6, 15); const o = new Set([n]); while (o.size < 3) o.add(Math.max(1, n + rnd(-3, 3))); return { n, e, opts: shuffle([...o]), q: 'How many?' }; }
+      const sub = i >= 7 && Math.random() < .5, a = rnd(sub ? 4 : 1, sub ? 10 : 7), b = sub ? rnd(1, a - 1) : rnd(1, 10 - a), n = sub ? a - b : a + b;
+      const o = new Set([n]); while (o.size < 3) o.add(Math.max(0, n + rnd(-2, 2))); return { n, e, a, b, sub, opts: shuffle([...o]), q: sub ? 'Take away' : 'Altogether' };
+    }
+    const kind = i < 4 ? 'add' : i < 8 ? (Math.random() < .5 ? 'add' : 'sub') : (Math.random() < .5 ? 'mul' : 'sub');
+    let a, b, n, sym;
+    if (kind === 'add') { a = rnd(5, 35); b = rnd(3, 50 - a); n = a + b; sym = '+'; }
+    else if (kind === 'sub') { a = rnd(12, 50); b = rnd(3, a - 2); n = a - b; sym = '−'; }
+    else { a = rnd(2, 10); b = shuffle([2, 5, 10, 3, 4])[0]; n = a * b; sym = '×'; }
+    const o = new Set([n]); while (o.size < 4) o.add(Math.max(0, n + rnd(-4, 4))); return { n, q: `${a} ${sym} ${b}`, opts: shuffle([...o]) };
   };
   const [i, setI] = useState(0); const [cur, setCur] = useState(() => make(0)); const [right, setRight] = useState(0); const [flash, setFlash] = useState(null);
-  useEffect(() => { if (level === 'little') say('How many ' + ({ '⭐': 'stars', '🦖': 'dinosaurs', '🪐': 'planets', '🍎': 'apples', '🐟': 'fish', '🚀': 'rockets' }[cur.e] || '') + ' can you count?'); }, [cur]);
+  const thing = { '⭐': 'stars', '🦖': 'dinosaurs', '🪐': 'planets', '🍎': 'apples', '🐟': 'fish', '🚀': 'rockets' }[cur.e] || '';
+  useEffect(() => { if (level === 'little') say(cur.a ? (cur.sub ? `${cur.a} ${thing}, take away ${cur.b}. How many are left?` : `${cur.a} ${thing} and ${cur.b} more. How many altogether?`) : 'How many ' + thing + ' can you count?'); }, [cur]);
   if (i >= ROUNDS) { const s = right === ROUNDS ? 3 : right >= ROUNDS * .7 ? 2 : 1; return <WellDone stars={s} text={`${right} out of ${ROUNDS} right!`} little={level === 'little'} onAgain={() => { setI(0); setRight(0); setCur(make(0)); }} onHome={onHome} />; }
   const answer = v => {
     if (flash) return;
@@ -97,7 +107,8 @@ export function Numbers({ level, onDone, onHome }) {
   };
   return <div className="k-num">
     <div className="k-prog"><span style={{ width: (i / ROUNDS * 100) + '%' }} /></div>
-    {level === 'little' ? <div className="k-count">{[...Array(cur.n)].map((_, k) => <span key={k}>{cur.e}</span>)}</div> : <div className="k-sum">{cur.q} = ?</div>}
+    {level === 'little' ? (cur.a ? <div className="k-count sum"><span className="grp">{[...Array(cur.a)].map((_, k) => <span key={k} className={cur.sub && k >= cur.a - cur.b ? 'gone' : ''}>{cur.e}</span>)}</span>{!cur.sub && <><b className="op">+</b><span className="grp">{[...Array(cur.b)].map((_, k) => <span key={k}>{cur.e}</span>)}</span></>}<div className="k-sumtxt">{cur.a} {cur.sub ? '−' : '+'} {cur.b} = ?</div></div>
+      : <div className="k-count">{[...Array(cur.n)].map((_, k) => <span key={k}>{cur.e}</span>)}</div>) : <div className="k-sum">{cur.q} = ?</div>}
     <div className="k-opts">{cur.opts.map(v => <button key={v} className={'k-opt' + (flash && flash.v === v ? (flash.good ? ' good' : ' bad') : '') + (flash && !flash.good && v === cur.n ? ' good' : '')} onClick={() => answer(v)}>{v}</button>)}</div>
   </div>;
 }
@@ -162,9 +173,8 @@ export function Jigsaw({ level, photos, onDone, onHome }) {
 }
 
 /* ---------------- History: Old or new? (little) / Which came first? (explorer) ---------------- */
-export const flagOf = cc => String(cc).toUpperCase().replace(/./g, ch => String.fromCodePoint(127397 + ch.charCodeAt(0)));
-let regionNames = null;
-export const countryName = cc => { try { regionNames = regionNames || new Intl.DisplayNames(['en-GB'], { type: 'region' }); const n = regionNames.of(cc); return n === 'United Kingdom' ? 'United Kingdom' : n; } catch (e) { return cc; } };
+import { flagOf, countryName } from '../world.js';
+export { flagOf, countryName };
 const scoreOf = (r, n) => r === n ? 3 : r >= n * .7 ? 2 : 1;
 
 function Rounds({ level, rounds, make, render, onDone, onHome, again }) {
@@ -184,14 +194,14 @@ export function History({ level, onDone, onHome }) {
   if (level === 'little') {
     const deck = useMemo(() => shuffle(OLDNEW), []);
     const make = i => { const [oe, on, ne, nn] = deck[i % deck.length]; const opts = shuffle([{ e: oe, n: on, old: true }, { e: ne, n: nn, old: false }]); say(`Which one is from long ago? ${opts[0].n}, or ${opts[1].n}?`); return { opts, on }; };
-    return <Rounds level={level} rounds={6} make={make} onDone={onDone} onHome={onHome} render={(cur, answer, picked) => <>
+    return <Rounds level={level} rounds={8} make={make} onDone={onDone} onHome={onHome} render={(cur, answer, picked) => <>
       <div className="k-q">Which one is from long ago?</div>
       <div className="k-opts">{cur.opts.map(o => <button key={o.e} aria-label={o.n} className={'k-opt big' + (picked && (o.old ? ' good' : picked.v === o.e ? ' bad' : ''))} onClick={() => answer(o.e, o.old, o.old ? `Yes! ${o.n} is from long ago.` : `Not quite. ${cur.on} is from long ago.`)}>{o.e}</button>)}</div>
       {picked && <p className="k-why">{cur.opts.map(o => (o.old ? 'Long ago: ' : 'Now: ') + o.n).join(' · ')}</p>}
     </>} />;
   }
   const make = () => { let a, b; do { [a, b] = shuffle(EVENTS).slice(0, 2); } while (Math.abs(a.y - b.y) < 20); return { pair: [a, b] }; };
-  return <Rounds level={level} rounds={8} make={make} onDone={onDone} onHome={onHome} render={(cur, answer, picked) => {
+  return <Rounds level={level} rounds={12} make={make} onDone={onDone} onHome={onHome} render={(cur, answer, picked) => {
     const first = cur.pair[0].y < cur.pair[1].y ? cur.pair[0] : cur.pair[1];
     return <>
       <div className="k-q">Which came first?</div>
@@ -204,20 +214,11 @@ export function History({ level, onDone, onHome }) {
 /* ---------------- World: Find the flag (little) / Around the world (explorer) ---------------- */
 export function World({ level, places = [], onDone, onHome }) {
   const fam = places.filter(cc => /^[A-Z]{2}$/.test(cc));
-  if (level === 'little') {
-    const pool = [...new Set([...fam, 'GB', 'CA', 'PK', 'AE', 'SA', 'US'])];
-    const make = () => { const [t, ...rest] = shuffle(pool); const opts = shuffle([t, ...shuffle(rest).slice(0, 2)]); say('Can you find the flag of ' + countryName(t) + '?'); return { t, opts }; };
-    return <Rounds level={level} rounds={5} make={make} onDone={onDone} onHome={onHome} render={(cur, answer, picked) => <>
-      <div className="k-q">Find the flag of {countryName(cur.t)}<button className="k-say" aria-label="Say it again" onClick={() => say('Find the flag of ' + countryName(cur.t))}><Volume2 className="ico" /></button></div>
-      <div className="k-opts">{cur.opts.map(cc => <button key={cc} aria-label={countryName(cc)} className={'k-opt big k-flag' + (picked && (cc === cur.t ? ' good' : picked.v === cc ? ' bad' : ''))} onClick={() => answer(cc, cc === cur.t, cc === cur.t ? 'Yes! That is ' + countryName(cc) : 'That is ' + countryName(cc) + '. Look for ' + countryName(cur.t))}>{flagOf(cc)}</button>)}</div>
-      {picked && <p className="k-why">{cur.opts.map(cc => flagOf(cc) + ' ' + countryName(cc)).join('   ')}</p>}
-    </>} />;
-  }
   const deck = useMemo(() => shuffle(LANDMARKS), []);
-  const make = i => { const L = deck[i % deck.length]; const others = shuffle([...new Set([...FLAG_POOL, ...fam])].filter(cc => cc !== L.cc)).slice(0, 3); return { L, opts: shuffle([L.cc, ...others]) }; };
-  return <Rounds level={level} rounds={8} make={make} onDone={onDone} onHome={onHome} render={(cur, answer, picked) => <>
+  const make = i => { const L = deck[i % deck.length]; if (level === 'little') say('Where is the ' + L.n + '? Which country?'); const others = shuffle([...new Set([...FLAG_POOL, ...fam])].filter(cc => cc !== L.cc)).slice(0, 3); return { L, opts: shuffle([L.cc, ...others]) }; };
+  return <Rounds level={level} rounds={10} make={make} onDone={onDone} onHome={onHome} render={(cur, answer, picked) => <>
     <div className="k-landmark"><span className="muted sm">Which country is it in?</span><b>{cur.L.n}</b><span className="muted">{cur.L.c}</span></div>
-    <div className="k-pair four">{cur.opts.map(cc => <button key={cc} className={'k-ev k-cty' + (picked ? (cc === cur.L.cc ? ' good' : picked.v === cc ? ' bad' : '') : '')} onClick={() => answer(cc, cc === cur.L.cc)}>
+    <div className="k-pair four">{cur.opts.map(cc => <button key={cc} className={'k-ev k-cty' + (picked ? (cc === cur.L.cc ? ' good' : picked.v === cc ? ' bad' : '') : '')} onClick={() => answer(cc, cc === cur.L.cc, level === 'little' ? (cc === cur.L.cc ? 'Yes! ' : 'It is in ' + countryName(cur.L.cc) + '. ') + cur.L.f : '')}>
       <span className="e">{flagOf(cc)}</span><b>{countryName(cc)}</b>{fam.includes(cc) && <span className="k-when">Family lives here</span>}</button>)}</div>
     {picked && <p className="k-why">{cur.L.f}</p>}
   </>} />;

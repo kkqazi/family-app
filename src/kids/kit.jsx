@@ -2,23 +2,55 @@ import React, { useEffect, useRef, useState } from 'react';
 
 /* Small shared pieces for Kids Corner: read-aloud, sounds, planet art, the grown-up check. */
 
-// Read aloud with a British voice where the device has one
+// Read aloud. Devices ship several voices; the old robotic ones are the defaults, so we rank them and
+// pick the most natural English voice (Natural / Neural / Enhanced / Premium first). A grown-up can choose
+// another in Read-aloud voice. Long text is spoken a sentence at a time, which sounds more like a person.
 let voice = null;
+const GOOD = /natural|neural|premium|enhanced|siri|online/i;
+const NICE = /serena|stephanie|kate|martha|libby|sonia|maisie|ryan|thomas|arthur|daniel|jamie|google uk english|samantha|ava|zoe|evan|nathan/i;
+const NOVELTY = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley/i;
+export function rankVoices() {
+  let vs = []; try { vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; } catch (e) { /* */ }
+  const score = v => (GOOD.test(v.name) ? 60 : 0) + (NICE.test(v.name) ? 20 : 0) + (/en-GB/i.test(v.lang) ? 15 : /^en/i.test(v.lang) ? 5 : -100) + (NOVELTY.test(v.name) ? -80 : 0) + (v.localService === false ? 4 : 0);
+  return vs.filter(v => /^en/i.test(v.lang)).map(v => ({ v, s: score(v) })).sort((a, b) => b.s - a.s).map(x => x.v);
+}
 function pickVoice() {
-  try {
-    const vs = window.speechSynthesis ? speechSynthesis.getVoices() : [];
-    voice = vs.find(v => /en-GB/i.test(v.lang) && /female|serena|kate|martha|libby|sonia/i.test(v.name)) || vs.find(v => /en-GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null;
-  } catch (e) { voice = null; }
+  const all = rankVoices(), chosen = localStorage.getItem('fam_voice');
+  voice = (chosen && all.find(v => v.name === chosen)) || all[0] || null;
 }
 if (typeof window !== 'undefined' && window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-export function say(text, rate = 0.92) {
+export function setVoice(name) { localStorage.setItem('fam_voice', name); pickVoice(); }
+export function say(text, rate) {
   try {
     if (!window.speechSynthesis || !text) return;
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/[^\p{L}\p{N}\s.,!?'’—-]/gu, ''));
-    if (voice) u.voice = voice; u.lang = (voice && voice.lang) || 'en-GB'; u.rate = rate; u.pitch = 1.05;
-    speechSynthesis.speak(u);
+    if (!voice) pickVoice();
+    const clean = String(text).replace(/[^\p{L}\p{N}\s.,!?'’:;—–-]/gu, '').replace(/\s+/g, ' ').trim();
+    const parts = clean.match(/[^.!?]+[.!?]*/g) || [clean];
+    const r = rate || (+localStorage.getItem('fam_voice_rate') || 0.96);
+    parts.forEach(s => {
+      const u = new SpeechSynthesisUtterance(s.trim());
+      if (voice) u.voice = voice; u.lang = (voice && voice.lang) || 'en-GB';
+      u.rate = r; u.pitch = 1; speechSynthesis.speak(u);
+    });
   } catch (e) { /* no speech on this device */ }
+}
+export function VoicePicker() {
+  const [list, setList] = useState(() => rankVoices());
+  const [cur, setCur] = useState(() => (voice && voice.name) || '');
+  const [rate, setRate] = useState(() => +localStorage.getItem('fam_voice_rate') || 0.96);
+  useEffect(() => { const t = setTimeout(() => setList(rankVoices()), 400); return () => clearTimeout(t); }, []);
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  return <div className="vp">
+    {!list.length && <p className="muted">This device has no English voices for the web.</p>}
+    <div className="vp-list">{list.slice(0, 12).map((v, i) => <div key={v.name + v.lang} className={'vp-row' + (v.name === cur ? ' on' : '')}>
+      <button className="grow left" onClick={() => { setVoice(v.name); setCur(v.name); say('Hello Eli! A black hole is a place where gravity is so strong that not even light can escape.'); }}>
+        <b>{v.name.replace(/\s*\(.*\)$/, '')}</b><span className="muted sm"> {v.lang}{i === 0 ? ' · most natural here' : ''}</span></button>
+      {v.name === cur && <span className="pill">Chosen</span>}</div>)}</div>
+    <label className="l" style={{ marginTop: 12 }}>Speed</label>
+    <input type="range" min="0.8" max="1.1" step="0.02" value={rate} onChange={e => { setRate(+e.target.value); localStorage.setItem('fam_voice_rate', e.target.value); }} onMouseUp={() => say('This is how fast I will read.')} onTouchEnd={() => say('This is how fast I will read.')} style={{ width: '100%' }} />
+    <p className="muted sm" style={{ marginTop: 10 }}>{ios ? 'For a much more human voice on iPhone or iPad: Settings → Accessibility → Spoken Content → Voices → English → download an “Enhanced” or “Premium” voice (for example Serena or Jamie), then reopen the app and choose it here.' : 'For a more human voice, choose one marked Natural or Online, or install a better English voice in your device’s speech settings.'}</p>
+  </div>;
 }
 export const hush = () => { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* */ } };
 
@@ -103,3 +135,37 @@ export function SizeArt({ name, len, size = 'big' }) {
         <text x={w > 150 ? 15 : w + 14} y={y + 22} fontSize="14" fontWeight="650" fill={w > 150 ? ink : '#fff'} fontFamily="inherit">{n} · {String(l).replace('.', '.')} m</text></g>; })}
   </svg>;
 }
+
+/* Space artwork drawn in SVG (no downloads): stars, nebulae, supernovas, black holes, galaxies. */
+const STARS = [...Array(38)].map((_, i) => [(i * 73) % 120, (i * 41 + 7) % 120, ((i * 13) % 10) / 10]);
+export function CosmicArt({ kind, size = 160, label, bg = true }) {
+  const id = useRef('c' + Math.random().toString(36).slice(2, 8)).current;
+  const G = (n, stops, o = {}) => <radialGradient id={id + n} cx={o.cx || '50%'} cy={o.cy || '50%'} r={o.r || '50%'}>{stops.map(([off, c, op], k) => <stop key={k} offset={off} stopColor={c} stopOpacity={op ?? 1} />)}</radialGradient>;
+  const u = n => `url(#${id + n})`;
+  const sky = bg && <>{STARS.map(([x, y, b], k) => <circle key={k} cx={x} cy={y} r={b > .8 ? .9 : .5} fill="#fff" opacity={.35 + b * .5} />)}</>;
+  const art = {
+    bigbang: <>{G('a', [[0, '#FFFFFF'], [.18, '#FFE9A8'], [.45, '#F08A24', .9], [.75, '#7B2FBF', .5], [1, '#0B1026', 0]])}<circle cx="60" cy="60" r="56" fill={u('a')} />{[...Array(16)].map((_, k) => { const a = k / 16 * Math.PI * 2; return <line key={k} x1={60 + Math.cos(a) * 18} y1={60 + Math.sin(a) * 18} x2={60 + Math.cos(a) * 52} y2={60 + Math.sin(a) * 52} stroke="#FFE3A3" strokeWidth="1.2" opacity=".55" />; })}</>,
+    nebula: <>{G('a', [[0, '#FF7FB0', .9], [1, '#FF7FB0', 0]])}{G('b', [[0, '#5EC8FF', .85], [1, '#5EC8FF', 0]])}{G('c', [[0, '#B48CFF', .8], [1, '#B48CFF', 0]])}<ellipse cx="46" cy="52" rx="40" ry="30" fill={u('a')} /><ellipse cx="74" cy="66" rx="40" ry="28" fill={u('b')} /><ellipse cx="60" cy="42" rx="30" ry="22" fill={u('c')} />{[[52, 58], [70, 50], [62, 70]].map(([x, y]) => <g key={x}><circle cx={x} cy={y} r="2.4" fill="#fff" /><circle cx={x} cy={y} r="6" fill="#fff" opacity=".25" /></g>)}</>,
+    sun: <>{G('g', [[.5, '#FFC24D', .55], [1, '#FFC24D', 0]])}{G('a', [[0, '#FFF3B0'], [.6, '#FFC233'], [1, '#F07A1A']], { cx: '40%', cy: '38%', r: '70%' })}<circle cx="60" cy="60" r="56" fill={u('g')} /><circle cx="60" cy="60" r="34" fill={u('a')} /></>,
+    redgiant: <>{G('g', [[.55, '#FF5A36', .45], [1, '#FF5A36', 0]])}{G('a', [[0, '#FFB27A'], [.6, '#E8452C'], [1, '#9C1B14']], { cx: '40%', cy: '38%', r: '70%' })}<circle cx="60" cy="60" r="58" fill={u('g')} /><circle cx="60" cy="60" r="46" fill={u('a')} /><circle cx="104" cy="98" r="3" fill="#4C8FE8" /><text x="96" y="114" fill="#cfd6ff" fontSize="7" fontFamily="inherit">Earth</text></>,
+    whitedwarf: <>{G('a', [[0, '#7FE3FF', 0], [.62, '#7FE3FF', 0], [.72, '#5EC8FF', .7], [.82, '#FF7FB0', .55], [1, '#FF7FB0', 0]])}{G('w', [[0, '#FFFFFF'], [.5, '#DDEBFF'], [1, '#9CC2FF', 0]])}<circle cx="60" cy="60" r="54" fill={u('a')} /><circle cx="60" cy="60" r="14" fill={u('w')} /><circle cx="60" cy="60" r="5" fill="#fff" /></>,
+    supergiant: <>{G('g', [[.5, '#FF6A3D', .4], [1, '#FF6A3D', 0]])}{G('a', [[0, '#FFC08A'], [.55, '#E0512E'], [1, '#7A1610']], { cx: '42%', cy: '40%', r: '70%' })}<circle cx="60" cy="60" r="58" fill={u('g')} /><circle cx="60" cy="60" r="50" fill={u('a')} /><circle cx="18" cy="104" r="4" fill="#FFD24D" /><text x="8" y="117" fill="#cfd6ff" fontSize="7" fontFamily="inherit">the Sun</text></>,
+    supernova: <>{G('a', [[0, '#FFFFFF'], [.12, '#FFF4C2'], [.35, '#FFB13B', .9], [.6, '#FF4E6A', .45], [1, '#7B2FBF', 0]])}<circle cx="60" cy="60" r="58" fill={u('a')} />{[...Array(12)].map((_, k) => { const a = k / 12 * Math.PI * 2 + .2; return <path key={k} d={`M60 60 L${60 + Math.cos(a - .05) * 58} ${60 + Math.sin(a - .05) * 58} L${60 + Math.cos(a + .05) * 58} ${60 + Math.sin(a + .05) * 58}Z`} fill="#FFF0C8" opacity=".35" />; })}<circle cx="60" cy="60" r="7" fill="#fff" /></>,
+    neutron: <>{G('a', [[0, '#FFFFFF'], [.4, '#BFE4FF'], [1, '#5EC8FF', 0]])}<path d="M60 8 L54 60 L60 112 L66 60Z" fill="#9FD8FF" opacity=".55" /><ellipse cx="60" cy="60" rx="34" ry="10" fill="none" stroke="#5EC8FF" strokeWidth="1.2" opacity=".6" /><ellipse cx="60" cy="60" rx="24" ry="7" fill="none" stroke="#9FD8FF" strokeWidth="1" opacity=".5" /><circle cx="60" cy="60" r="16" fill={u('a')} /><circle cx="60" cy="60" r="6" fill="#fff" /></>,
+    blackhole: <>{G('d', [[0, '#000', 1], [.36, '#000', 1], [.42, '#FFE7A8'], [.55, '#FF9A3C', .9], [.75, '#C2410C', .45], [1, '#C2410C', 0]])}<ellipse cx="60" cy="60" rx="58" ry="22" fill={u('d')} transform="rotate(-12 60 60)" /><circle cx="60" cy="60" r="22" fill="none" stroke="#FFD58A" strokeWidth="3" opacity=".9" /><circle cx="60" cy="60" r="20" fill="#000" /><path d="M4 60 A56 18 0 0 0 116 60" transform="rotate(-12 60 60)" fill="none" stroke="#FFC46E" strokeWidth="4" opacity=".85" /></>,
+    ring: <>{G('r', [[0, '#000'], [.45, '#000'], [.55, '#FFB347'], [.7, '#E8631C', .9], [.88, '#8A1C0A', .5], [1, '#000', 0]])}<circle cx="60" cy="60" r="50" fill={u('r')} /><path d="M30 76 A34 34 0 0 0 88 82" fill="none" stroke="#FFE1A0" strokeWidth="5" opacity=".7" /><circle cx="60" cy="60" r="22" fill="#000" /></>,
+    merge: <>{G('a', [[0, '#000'], [.5, '#000'], [.62, '#FFC56A'], [1, '#FF8A3C', 0]])}{[0, 1, 2, 3].map(k => <circle key={k} cx="60" cy="60" r={30 + k * 9} fill="none" stroke="#7FD1FF" strokeWidth=".8" opacity={.5 - k * .1} />)}<circle cx="44" cy="58" r="16" fill={u('a')} /><circle cx="78" cy="62" r="13" fill={u('a')} /></>,
+    galaxy: <>{G('c', [[0, '#FFF6D6'], [.3, '#FFD88A', .8], [1, '#FFD88A', 0]])}<g transform="rotate(-25 60 60)">{[0, 1].map(k => <path key={k} d="M60 60 C 60 30, 100 30, 104 56 C 108 82, 76 96, 52 90" fill="none" stroke={k ? '#B48CFF' : '#7FB8FF'} strokeWidth="9" strokeLinecap="round" opacity=".45" transform={`rotate(${k * 180} 60 60)`} />)}{[0, 1].map(k => <path key={'s' + k} d="M60 60 C 60 38, 92 38, 96 58 C 99 76, 76 86, 58 82" fill="none" stroke="#E6F0FF" strokeWidth="2.5" strokeDasharray="1 5" strokeLinecap="round" opacity=".8" transform={`rotate(${k * 180} 60 60)`} />)}</g><circle cx="60" cy="60" r="18" fill={u('c')} /><circle cx="80" cy="47" r="2" fill="#FFE27A" /></>,
+    light: <>{G('s', [[0, '#FFF3B0'], [.6, '#FFC233'], [1, '#F07A1A']])}<circle cx="18" cy="60" r="13" fill={u('s')} /><path d="M34 60 H96" stroke="#FFE7A0" strokeWidth="2" strokeDasharray="5 4" /><path d="M92 54 L100 60 L92 66" fill="none" stroke="#FFE7A0" strokeWidth="2" /><circle cx="106" cy="60" r="5" fill="#4C8FE8" /><text x="44" y="52" fill="#E6ECFF" fontSize="9" fontWeight="600" fontFamily="inherit">8 minutes</text></>,
+    webb: <>{[[0, 0], [1, 0], [-1, 0], [.5, .866], [-.5, .866], [.5, -.866], [-.5, -.866], [1.5, .866], [-1.5, .866], [1.5, -.866], [-1.5, -.866], [0, 1.732], [0, -1.732]].map(([x, y], k) => <path key={k} d={hex(60 + x * 13, 54 + y * 13 * .577 * 1.73, 7.2)} fill="#E8B84A" stroke="#8A6414" strokeWidth=".6" />)}<path d="M18 98 L102 98 L92 108 L28 108Z" fill="#B6A2E8" opacity=".7" /><path d="M60 54 L60 98" stroke="#ccc" strokeWidth="1" /></>,
+    exo: <>{G('s', [[0, '#FFF3B0'], [.6, '#FFB347'], [1, '#F07A1A', 0]])}{G('p', [[0, '#7FD1A8'], [.6, '#2E7FB8'], [1, '#14365C']], { cx: '35%', cy: '35%', r: '70%' })}<circle cx="36" cy="48" r="26" fill={u('s')} /><ellipse cx="60" cy="60" rx="50" ry="16" fill="none" stroke="#8EA2FF" strokeWidth=".8" strokeDasharray="3 3" opacity=".7" /><circle cx="96" cy="72" r="11" fill={u('p')} /></>,
+  }[kind];
+  return <svg width={size} height={size} viewBox="0 0 120 120" role="img" aria-label={label || kind}>{sky}{art}</svg>;
+}
+function hex(cx, cy, r) { return 'M' + [...Array(6)].map((_, k) => { const a = Math.PI / 6 + k * Math.PI / 3; return (cx + r * Math.cos(a)).toFixed(1) + ' ' + (cy + r * Math.sin(a)).toFixed(1); }).join(' L') + 'Z'; }
+
+/* Life of a star: step through the stages for a Sun-like star or a giant star */
+export const STAR_PATHS = {
+  sun: { name: 'A star like our Sun', steps: [['nebula', 'Nebula', 'A cloud of gas and dust starts to clump together.'], ['sun', 'Main-sequence star', 'It shines steadily for about 10 billion years. Our Sun is here now.'], ['redgiant', 'Red giant', 'Fuel runs low and the star swells up hugely.'], ['whitedwarf', 'Planetary nebula and white dwarf', 'It puffs off its outer layers. A small, hot white dwarf is left.']] },
+  giant: { name: 'A giant star', steps: [['nebula', 'Nebula', 'A very big clump of gas collapses.'], ['supergiant', 'Massive star', 'It burns hot and blue and uses its fuel fast — a few million years.'], ['supernova', 'Supernova', 'It runs out of fuel and explodes, brighter than a whole galaxy.'], ['neutron', 'Neutron star…', 'The crushed core can become a neutron star,'], ['blackhole', '…or a black hole', 'or, for the biggest stars, a black hole.']] },
+};

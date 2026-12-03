@@ -47,7 +47,7 @@ export function convert(amount, from, to) {
 }
 
 // Calculation method by country (Aladhan IDs): Karachi 1, ISNA 2, MWL 3, Umm al-Qura 4, Gulf 8, Kuwait 9, Qatar 10, Turkey 13, Moonsighting 15
-const METHOD = { PK: 1, SA: 4, AE: 8, KW: 9, QA: 10, US: 2, CA: 2, GB: 15, TR: 13, IN: 1, BD: 1 };
+export const METHOD = { PK: 1, SA: 4, AE: 8, KW: 9, QA: 10, US: 2, CA: 2, GB: 15, TR: 13, IN: 1, BD: 1 };
 export function loadPrayer(places) {
   places.forEach(p => {
     const today = parts(p.tz).iso, k = key(p), c = cache.pr[k];

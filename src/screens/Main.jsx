@@ -12,6 +12,7 @@ import { shareOut, photoFile, inviteLink } from '../share.js';
 import { TodoRow, TodoForm } from './Todo.jsx';
 import { InviteButton } from './Invite.jsx';
 import { StarJar } from '../kids/Kids.jsx';
+import { Glance } from './Today.jsx';
 import { resize, greeting, first, nextBirthday, myToday, callWindows, flag, timeIn, temp, tsMs, prefs, baseCurrency, ago, dmy, isStandalone, isIOS } from '../util.js';
 import { wxFor, wxIcon } from '../ext.js';
 
@@ -36,9 +37,9 @@ export function Home({ places, go }) {
     <button className="muted left" style={{ marginBottom: 14, display: 'block' }} onClick={() => go('more', 'family')}>{members.length} family members in {places.length} {places.length === 1 ? 'place' : 'places'} ›</button>
     {today.map(b => <button key={b.m.id} className="banner left" style={{ width: '100%' }} onClick={() => openBirthday(b.m.id)}><span className="e">🎂</span><div><b>Happy birthday, {first(b.m.name)}!</b><div className="sm">{b.age ? 'Turning ' + b.age + ' today · ' : ''}Tap to open the wishes and add yours 🎁</div></div></button>)}
     {bds.filter(b => b.days > 0 && b.days <= 7 && (!me || b.m.id !== me.id)).slice(0, 1).map(b => <button key={b.m.id} className="tip left" style={{ width: '100%' }} onClick={() => openBirthday(b.m.id)}><span className="e">🎁</span><div className="grow"><b>{first(b.m.name)}’s birthday is {b.days === 1 ? 'tomorrow' : 'in ' + b.days + ' days'}</b><div className="sm">Leave a wish — it stays a surprise until the day ›</div></div></button>)}
+    <Glance places={places} myPlace={myPlace} go={go} />
     <div className="grid two">
       <OnThisDay />
-      <StarJar onOpen={() => window.dispatchEvent(new CustomEvent('fam:kids'))} />
       <Card title="🎂 Birthdays" action="See all" onAction={() => go('plans', 'birthdays')}>
         {bds.slice(0, 4).map(b => <BirthdayRow key={b.m.id} b={b} />)}
         {!bds.length && <Empty>No birthdays yet — add them in Family</Empty>}
@@ -53,17 +54,12 @@ export function Home({ places, go }) {
         {up.map(e => <EventRow key={e.id} e={e} />)}
         {!up.length && <Empty>No plans yet. Add a holiday, visit or celebration.</Empty>}
       </Card>
-      <Card title="📞 Best time to call everyone" action="Plan" onAction={() => go('more', 'call')}>
-        {win ? <Slot w={win} places={places} /> : <Empty>No time in the next 2 days when everyone is awake. Try the planner with fewer people.</Empty>}
-      </Card>
       <Card title="💬 Family wall" action="Open" onAction={() => go('wall')}>
         {latest.map(p => <Post key={p.id} p={p} />)}
         {!latest.length && <Empty>Share news, a photo moment or a du’a request.</Empty>}
         <button className="btn ghost block" style={{ marginTop: 8 }} onClick={() => go('wall')}>Write a post</button>
       </Card>
       {potw && <Card title="📸 Photo of the week" action="Album" onAction={() => go('photos')}><img className="potw" src={potw.url} alt="" loading="lazy" />{potw.caption && <div className="sm muted" style={{ marginTop: 8 }}>{potw.caption}</div>}</Card>}
-      {prefs.prayer && <PrayerCard place={myPlace} compact onMore={() => go('more', 'prayer')} />}
-      <MoneyCard onMore={() => go('more', 'money')} />
     </div>
   </>;
 }

@@ -137,6 +137,125 @@ async function news(place, ctx, debug) {
   return body;
 }
 
+
+/* ---------- Today: AI briefing + quizzes (one edition per UK day, shared by everyone) ----------
+ * Needs the secret ANTHROPIC_API_KEY (Cloudflare → Worker → Settings → Variables and Secrets).
+ * Optional AI_MODEL to change the model. Without a key, the app gets headlines only. */
+const AI_MODEL = 'claude-haiku-5-5';
+const TODAY_FEEDS = [['World', 'world news'], ['Technology', 'technology news'], ['Science', 'science discovery'], ['Space', 'space NASA ESA'], ['UK', 'UK news']];
+async function headlines() {
+  const out = [];
+  await Promise.all(TODAY_FEEDS.map(async ([topic, q]) => {
+    try { const f = await fetchFeed(`https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&setlang=en-GB`); f.items.slice(0, 7).forEach(x => out.push({ topic, t: x.t, s: x.s, l: x.l, d: x.d })); } catch (e) { /* skip */ }
+  }));
+  const seen = new Set();
+  return out.filter(x => { const k = x.t.toLowerCase().slice(0, 50); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+export async function claude(env, system, user, maxTokens = 6000) {
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST', signal: AbortSignal.timeout(90000),
+    headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: env.AI_MODEL || AI_MODEL, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('AI ' + r.status + ': ' + ((j.error && j.error.message) || '').slice(0, 200));
+  return (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+}
+const SYSTEM = `You write the daily edition of a private family app used by adults and young children (ages 4 to 7) in the UK, Canada, the USA, Pakistan and the Middle East.
+Accuracy matters more than anything. You are given today's news headlines only (no article text). Never invent numbers, names, quotes, dates or details that are not in a headline; if a headline is unclear, leave it out. You may add well-established background knowledge.
+Be neutral and calm on politics and conflict. Use British spelling. Reply with one JSON object only, no markdown.`;
+const str = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
+function cleanQuiz(arr, nOpts, max) {
+  return (Array.isArray(arr) ? arr : []).map(q => {
+    const o = (Array.isArray(q.o) ? q.o : []).map(x => str(x, 120)).filter(Boolean);
+    const a = +q.a;
+    if (!q.q || o.length !== nOpts || !(a >= 0 && a < nOpts) || new Set(o).size !== nOpts) return null;
+    const order = o.map((_, k) => k).sort(() => Math.random() - .5);   // the AI tends to put answers first: mix them
+    return { topic: str(q.topic, 30), q: str(q.q, 240), o: order.map(k => o[k]), a: order.indexOf(a), why: str(q.why, 300) };
+  }).filter(Boolean).slice(0, max);
+}
+async function makeToday(env, date) {
+  const heads = (await headlines()).slice(0, 34);
+  const base = { date, at: Date.now(), headlines: heads.map(h => ({ topic: h.topic, title: h.t, source: h.s, link: h.l })) };
+  if (!env.ANTHROPIC_API_KEY) return { ...base, ai: false, brief: [], kids: [], quiz: [], kidsQuiz: [] };
+  const list = heads.map((h, i) => `${i}. [${h.topic}] ${h.t} (${h.s})`).join('\n');
+  const user = `Today is ${date.split('-').reverse().join('-')}. Headlines:\n${list}\n\nReturn JSON with exactly these keys:
+"brief": 8 items for grown-ups covering world, technology, science and space (skip celebrity gossip and crime): {"topic": "World|Technology|Science|Space|UK|Business|Health", "title": short neutral headline, "summary": 2 sentences saying what happened and why it matters, using only what the headline says plus well-known background, "ref": headline number}.
+"kids": 4 or 5 stories a 4–7 year old would love and that are suitable for children — space, science, animals, nature, inventions, sport, record-breakers. Never war, crime, disasters, illness, death or politics. If none fit, use fewer. {"topic": one word, "title": short and fun, "text": 3 or 4 short simple sentences, "think": a question to talk about, "ref": headline number}.
+"quiz": 10 multiple-choice questions for clever adults: 3 about today's technology or science headlines (answerable from the headline), 7 general knowledge on science, space, geography, history, technology and nature. Only well-established facts with one clearly correct answer. {"topic": one word, "q": question, "o": [4 options], "a": index of the correct option, "why": one sentence explaining}.
+"kidsQuiz": 8 questions for a very bright 4 to 7 year old who loves space, black holes, dinosaurs, flags and maths: {"topic", "q", "o": [3 short options], "a", "why": one simple sentence}.`;
+  const text = await claude(env, SYSTEM, user);
+  const m = text.match(/\{[\s\S]*\}/); let j = {};
+  try { j = JSON.parse(m ? m[0] : text); } catch (e) { throw new Error('AI reply was not JSON'); }
+  const link = r => (heads[+r] || {}).l || '', src = r => (heads[+r] || {}).s || '';
+  return { ...base, ai: true, model: env.AI_MODEL || AI_MODEL,
+    brief: (j.brief || []).slice(0, 10).map(x => ({ topic: str(x.topic, 20), title: str(x.title, 140), summary: str(x.summary, 500), link: link(x.ref), source: src(x.ref) })).filter(x => x.title),
+    kids: (j.kids || []).slice(0, 6).map(x => ({ topic: str(x.topic, 20), title: str(x.title, 120), text: str(x.text, 600), think: str(x.think, 200), link: link(x.ref) })).filter(x => x.title),
+    quiz: cleanQuiz(j.quiz, 4, 10), kidsQuiz: cleanQuiz(j.kidsQuiz, 3, 8) };
+}
+async function today(env, force) {
+  const date = ymd(TZ, new Date()).iso, key = `ai/today/${date}.json`;
+  if (!force) { const o = await env.BUCKET.get(key); if (o) return o.json(); }
+  const lock = await env.BUCKET.head('ai/lock/' + date);
+  if (lock && Date.now() - (+(lock.customMetadata || {}).at || 0) < 150000) {
+    const prev = await env.BUCKET.list({ prefix: 'ai/today/' }); const last = prev.objects.sort((a, b) => a.key < b.key ? 1 : -1)[0];
+    const o = last && await env.BUCKET.get(last.key); return { ...(o ? await o.json() : { date, brief: [], kids: [], quiz: [], kidsQuiz: [] }), pending: true };
+  }
+  const fail = await env.BUCKET.head('ai/err/' + date);   // after a failure, wait 30 minutes before paying for another try
+  if (!force && fail && Date.now() - (+(fail.customMetadata || {}).at || 0) < 1800000) return { date, ai: true, error: (fail.customMetadata || {}).msg || 'AI unavailable', brief: [], kids: [], quiz: [], kidsQuiz: [], headlines: [] };
+  await env.BUCKET.put('ai/lock/' + date, '1', { customMetadata: { at: String(Date.now()) } });
+  try {
+    const d = await makeToday(env, date);
+    if (d.ai === false || d.brief.length || d.quiz.length) await env.BUCKET.put(key, JSON.stringify(d), { httpMetadata: { contentType: 'application/json' } });
+    return d;
+  } catch (e) {
+    const msg = String(e.message || e).slice(0, 200);
+    await env.BUCKET.put('ai/err/' + date, '1', { customMetadata: { at: String(Date.now()), msg } });
+    return { date, ai: true, error: msg, brief: [], kids: [], quiz: [], kidsQuiz: [], headlines: [] };
+  } finally { await env.BUCKET.delete('ai/lock/' + date); }
+}
+
+/* ---------- Holidays: public holidays (Nager.Date) + Islamic dates (AlAdhan), cached in R2 ---------- */
+async function cachedJSON(env, key, maxAgeMs, make) {
+  const o = await env.BUCKET.get(key);
+  if (o && Date.now() - (+(o.customMetadata || {}).at || 0) < maxAgeMs) return o.json();
+  try { const v = await make(); await env.BUCKET.put(key, JSON.stringify(v), { customMetadata: { at: String(Date.now()) } }); return v; }
+  catch (e) { if (o) return o.json(); throw e; }
+}
+async function publicHolidays(env, year, cc) {
+  return cachedJSON(env, `hol/${year}/${cc}.json`, 20 * 86400000, async () => {
+    const r = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/${cc}`, { signal: AbortSignal.timeout(8000) });
+    if (r.status === 204 || r.status === 404) return [];
+    if (!r.ok) throw new Error('nager ' + r.status);
+    return (await r.json()).map(h => ({ date: h.date, name: h.name, local: h.localName, global: h.global !== false, counties: h.counties || null, types: h.types || [] }));
+  });
+}
+const ISLAMIC = [['Islamic New Year', 1, 1], ['Ashura', 10, 1], ['Ramadan begins', 1, 9], ['Laylat al-Qadr (27th night, expected)', 27, 9], ['Eid al-Fitr', 1, 10], ['Day of Arafah', 9, 12], ['Eid al-Adha', 10, 12]];
+async function islamicDates(env, hy) {
+  return cachedJSON(env, `hol/islamic/${hy}.json`, 60 * 86400000, async () => {
+    const out = [];
+    for (const [name, d, m] of ISLAMIC) {
+      const r = await fetch(`https://api.aladhan.com/v1/hToG/${String(d).padStart(2, '0')}-${String(m).padStart(2, '0')}-${hy}`, { signal: AbortSignal.timeout(8000) });
+      const j = await r.json(); const g = j.data && j.data.gregorian && j.data.gregorian.date;
+      if (g) out.push({ date: g.split('-').reverse().join('-'), name });
+    }
+    if (!out.length) throw new Error('aladhan');
+    return out;
+  });
+}
+async function holidays(env, ccs) {
+  const now = ymd(TZ, new Date()).iso, y = +now.slice(0, 4), until = (y + 1) + now.slice(4);
+  const items = [];
+  await Promise.all(ccs.flatMap(cc => [y, y + 1].map(async yr => {
+    try { (await publicHolidays(env, yr, cc)).forEach(h => items.push({ ...h, cc, kind: 'public' })); } catch (e) { /* source down: skip */ }
+  })));
+  let hy = 0;
+  try { const r = await fetch(`https://api.aladhan.com/v1/gToH/${now.split('-').reverse().join('-')}`, { signal: AbortSignal.timeout(8000) }); hy = +(await r.json()).data.hijri.year; } catch (e) { /* */ }
+  if (hy) for (const yy of [hy, hy + 1]) { try { (await islamicDates(env, yy)).forEach(h => items.push({ ...h, kind: 'islamic', global: true })); } catch (e) { /* */ } }
+  return { from: now, items: items.filter(h => h.date >= now && h.date <= until).sort((a, b) => a.date < b.date ? -1 : 1), unsupported: [] };
+}
+async function isAdmin(env, me) { const fam = fields(await fsGet(env, me.token, 'families/main')); return (fam.admins || []).includes(me.uid); }
+
 /* ---------- link previews ---------- */
 export async function linkInfo(link, ctx) {
   const cache = caches.default, key = new Request('https://cache.family/link/' + encodeURIComponent(link));
@@ -380,6 +499,13 @@ async function api(req, env, ctx, url) {
     await env.BUCKET.put('state/family.json', JSON.stringify({ members, events, todos, memories, at: Date.now() }));
     return json({ ok: true });
   }
+  // Today's edition (AI briefing, kids' stories, quizzes) and public/Islamic holidays
+  if (p === '/api/today' && m === 'GET') return json(await today(env, false));
+  if (p === '/api/today/refresh' && m === 'POST') { if (!(await isAdmin(env, me))) return err(403, 'Admins only'); return json(await today(env, true)); }
+  if (p === '/api/holidays' && m === 'GET') {
+    const ccs = [...new Set((url.searchParams.get('cc') || 'GB').toUpperCase().split(',').filter(c => /^[A-Z]{2}$/.test(c)))].slice(0, 12);
+    return json(await holidays(env, ccs));
+  }
   if (p === '/api/digest/test' && m === 'POST') return json({ result: await digest(env, true, me.uid) });
 
   return err(404, 'Unknown route');
@@ -394,5 +520,5 @@ export default {
     }
     return env.ASSETS.fetch(req);
   },
-  async scheduled(event, env, ctx) { ctx.waitUntil(digest(env, false)); }
+  async scheduled(event, env, ctx) { ctx.waitUntil(digest(env, false)); ctx.waitUntil(today(env, false).catch(() => {})); }
 };
