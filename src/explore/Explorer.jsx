@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import { DEEP, VIDEOS, FILMS, ERAS, DINOS, NOT_DINOS } from './data.js';
-import { useWiki, useNasa, wikiPic, tex, markSeen, useStars } from './media.js';
+import { DEEP, VIDEOS, FILMS, ERAS, DINOS, NOT_DINOS, IMG } from './data.js';
+import { useWiki, useNasa, wikiPic, dinoPic, tex, markSeen, useStars } from './media.js';
 import Film from './Film.jsx';
 import { ChatQuiz, Guide, BlackHoleLab, GravityLab, FossilDig } from './Play.jsx';
 import { say, hush, VoicePicker } from '../kids/kit.jsx';
@@ -50,7 +50,7 @@ export default function Explorer() {
 
 /* ---------------- Home: two worlds ---------------- */
 function HomeScreen({ go }) {
-  const trex = useWiki('Tyrannosaurus'); const rexPic = wikiPic(trex.data, 'art');
+  const rexPic = dinoPic('Tyrannosaurus', 'art');
   useEffect(() => { const t = setTimeout(() => say('Hello Commander Eli! Where shall we explore today? Space, or the dinosaurs?'), 500); return () => clearTimeout(t); }, []);
   return <div className="home">
     <h1 className="home-h">Where shall we explore, <span>Eli</span>?</h1>
@@ -179,12 +179,12 @@ function DinoGrid({ go }) {
   </>;
 }
 function DinoCard({ d, onClick }) {
-  const { data } = useWiki(d.wiki); const pic = wikiPic(data, 'art');
+  const pic = dinoPic(d.wiki, 'art');
   return <button className="dcard" onClick={onClick}>{pic ? <img src={pic.src} alt="" loading="lazy" /> : <span className="pic-wait" />}<span className="dcard-l"><b>{d.name}</b><small>{d.len} m · {d.diet}</small></span></button>;
 }
 function DinoPage({ d, go }) {
   const { data } = useWiki(d.wiki); const [view, setView] = useState('art');
-  const art = wikiPic(data, 'art'), fossil = data && data.lead ? { src: data.lead } : null;
+  const art = dinoPic(d.wiki, 'art', data), fossil = IMG[d.wiki] ? { src: IMG[d.wiki].fossil } : data && data.lead ? { src: data.lead } : null;
   const pic = view === 'art' ? (art || fossil) : (fossil || art);
   const e = ERAS.find(x => x.id === d.era);
   useEffect(() => { say(`${d.name}. ${d.fact} ${d.wow}`); markSeen('dino:' + d.id); }, [d.id]);
@@ -215,7 +215,7 @@ function SizeBar({ d }) {
   </div>;
 }
 function SizeLab() {
-  const [id, setId] = useState('trex'); const d = DINOS.find(x => x.id === id); const { data } = useWiki(d.wiki); const pic = wikiPic(data, 'art');
+  const [id, setId] = useState('trex'); const d = DINOS.find(x => x.id === id); const pic = dinoPic(d.wiki, 'art');
   useEffect(() => { say(`${d.name} was ${d.len} metres long. That’s about ${Math.max(1, Math.round(d.len / ELI))} of you lying head to toe!`); }, [id]);
   return <>
     <h1 className="ex-h1">How big next to me?</h1>
@@ -237,6 +237,6 @@ function NotDinos() {
   </>;
 }
 function NotCard({ n, open, onClick }) {
-  const { data } = useWiki(n.wiki); const pic = wikiPic(data, 'art');
+  const pic = dinoPic(n.wiki, 'art');
   return <button className={'dcard' + (open ? ' open' : '')} onClick={onClick}>{pic ? <img src={pic.src} alt="" loading="lazy" /> : <span className="pic-wait" />}<span className="dcard-l"><b>{n.name}</b>{open ? <small>Not a dinosaur — {n.what}. {n.fact}</small> : <small>Tap: dinosaur or not?</small>}</span></button>;
 }

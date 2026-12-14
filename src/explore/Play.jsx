@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CHATS, GRAV, DINOS } from './data.js';
-import { addStars, useWiki, wikiPic } from './media.js';
+import { CHATS, GRAV, DINOS, IMG } from './data.js';
+import { addStars } from './media.js';
 import { say, hush, chime, shuffle } from '../kids/kit.jsx';
 import { Volume2, RotateCcw, Sparkles } from 'lucide-react';
 
@@ -119,8 +119,7 @@ export function GravityLab() {
 export function FossilDig() {
   const [round, setRound] = useState(0);
   const pick = useMemo(() => { const d = shuffle(DINOS.filter(x => x.len >= 2))[0]; return { d, opts: shuffle([d, ...shuffle(DINOS.filter(x => x.id !== d.id)).slice(0, 2)]) }; }, [round]);
-  const { data } = useWiki(pick.d.wiki);
-  const pic = data && (data.lead || (data.art && data.art.src));
+  const pic = IMG[pick.d.wiki] && IMG[pick.d.wiki].fossil;
   const ref = useRef(null); const [clear, setClear] = useState(0); const [ans, setAns] = useState(null);
   useEffect(() => { setClear(0); setAns(null); say('Dig for the fossil! Rub the sand away with your finger.'); }, [round]);
   useEffect(() => {

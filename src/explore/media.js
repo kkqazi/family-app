@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { IMG } from './data.js';
 
 /* Live pictures and videos through our own server, which caches them for a month:
  *   /api/pub/wiki?t=Title      → Wikipedia summary + lead picture + an artist's restoration if there is one
@@ -32,6 +33,12 @@ export const useWiki = t => useJSON(t ? wikiUrl(t) : null);
 export const useNasa = (spec, type) => useJSON(spec ? nasaUrl(spec, type) : null);
 
 // Pick the best picture: an artist's restoration when asked for ("how it looked"), else the lead picture
+// Hand-picked pictures first (always right, instant); the live look-up is only a fallback
+export function dinoPic(wiki, prefer, data) {
+  const h = IMG[wiki];
+  if (h) { const src = prefer === 'fossil' ? h.fossil || h.art : h.art || h.fossil; return { src, credit: 'Wikimedia Commons', page: 'https://en.wikipedia.org/wiki/' + wiki }; }
+  return wikiPic(data, prefer);
+}
 export function wikiPic(d, prefer) {
   if (!d) return null;
   if (prefer === 'art' && d.art) return { src: d.art.src, credit: 'Wikimedia Commons', caption: d.art.caption, page: d.page };
@@ -41,8 +48,11 @@ export function wikiPic(d, prefer) {
 }
 // Resolve any film/scene source to a picture
 export function useSrc(src) {
-  const w = useWiki(src && src.wiki), n = useNasa(src && src.nasa ? { q: src.nasa, id: src.id, must: src.must } : null, 'image');
+  const hand = src && src.wiki && IMG[src.wiki];
+  const w = useWiki(src && src.wiki && !hand ? src.wiki : null), n = useNasa(src && src.nasa ? { q: src.nasa, id: src.id, must: src.must } : null, 'image');
   if (!src || src.art) return { pic: null, loading: false };
+  if (src.img) return { pic: { src: src.img, credit: 'Wikimedia Commons' }, loading: false };
+  if (hand) return { pic: dinoPic(src.wiki, src.prefer === 'art' ? 'art' : 'fossil'), loading: false };
   if (src.wiki) return { pic: wikiPic(w.data, src.prefer), loading: !w.data && !w.err, err: w.err };
   const it = n.data && n.data[0];
   return { pic: it ? { src: it.src, credit: it.credit, caption: it.title } : null, loading: !n.data && !n.err, err: n.err };
