@@ -237,3 +237,6 @@ export const CHATS = {
 
 // Gravity: jump height compared with Earth (same push, weaker or stronger pull)
 export const GRAV = [['Moon', 1.62], ['Mercury', 3.7], ['Mars', 3.71], ['Venus', 8.87], ['Earth', 9.81], ['Uranus', 8.69], ['Saturn', 10.44], ['Neptune', 11.15], ['Jupiter', 24.79]];
+
+// The black hole lab's tips (read aloud one by one)
+export const BH_TIPS = ['Tap anywhere to throw a star towards the black hole.', 'Things far away go round and round — like planets round the Sun.', 'Too close, and gravity stretches things like spaghetti. Scientists really call it “spaghettification”!', 'The dark circle is the event horizon. Once something crosses it, it can never come back.', 'Every time the black hole eats, it gets a little heavier — and its event horizon grows.'];

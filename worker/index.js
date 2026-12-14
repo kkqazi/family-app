@@ -292,6 +292,23 @@ async function wikiInfo(env, title) {
   await env.BUCKET.put(key, JSON.stringify(v), { customMetadata: { at: String(Date.now()) } });   // a partial answer is retried after an hour
   return v;
 }
+async function wikiCard(env, title, q) {
+  const key = 'pub/card1/' + (title + '|' + q).toLowerCase().replace(/[^a-z0-9|]+/g, '_').slice(0, 180) + '.json';
+  const o = await env.BUCKET.get(key);
+  if (o) { const v = await o.json(); if (Date.now() - (+(o.customMetadata || {}).at || 0) < (v.miss ? 86400000 : 30 * 86400000)) return v; }
+  const sum = (host, t) => fetch(`https://${host}/api/rest_v1/page/summary/${encodeURIComponent(t.replace(/ /g, '_'))}`, { headers: WIKI_UA, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const ok = s => s && s.type !== 'disambiguation' && s.extract;
+  const search = (host, text) => fetch(`https://${host}/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch=${encodeURIComponent(text)}`, { headers: WIKI_UA, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).then(j => j && j.query && j.query.search[0] && j.query.search[0].title).catch(() => null);
+  let en = await sum('en.wikipedia.org', title);
+  if (!ok(en) && q) { const f = await search('en.wikipedia.org', q); en = f ? await sum('en.wikipedia.org', f) : null; }
+  let simple = await sum('simple.wikipedia.org', en && ok(en) ? en.title : title);
+  if (!ok(simple)) simple = null;
+  const pick = s => s && { title: s.title, extract: s.extract, page: s.content_urls && s.content_urls.desktop && s.content_urls.desktop.page };
+  const img = s => s && s.originalimage ? fixUrl(s.originalimage.width > 1600 && s.thumbnail && /\/thumb\//.test(s.thumbnail.source) ? s.thumbnail.source.replace(/\/\d+px-/, '/1280px-') : s.originalimage.source) : '';
+  const v = ok(en) || simple ? { simple: pick(simple), en: ok(en) ? pick(en) : null, img: img(ok(en) ? en : null) || img(simple) } : { miss: true };
+  await env.BUCKET.put(key, JSON.stringify(v), { customMetadata: { at: String(Date.now()) } });
+  return v;
+}
 const NASA_JUNK = /briefing|keynote|symposium|press site|patch|hangout|crew|rollout|social media|testing|conference|interview|portrait of|award|ceremony|KSC-\d|illustration|artist|concept/i;
 async function nasaFind(env, q, type, id, must) {
   const key = 'pub/nasa2/' + type + '_' + (id || q).toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.json';
@@ -323,6 +340,11 @@ async function publicRoute(env, p, url) {
     if (!/^[\p{L}0-9 _()'’,.\-–]{2,80}$/u.test(t)) return err(400, 'Bad title');
     const v = await wikiInfo(env, t);
     return json(v, 200, { 'cache-control': v.partial ? 'no-store' : 'public, max-age=86400' });
+  }
+  if (p === '/api/pub/card') {   // encyclopedia card: Simple English Wikipedia first (written for children), then English; search if the title is not a page
+    const t = (url.searchParams.get('t') || '').trim(), q = (url.searchParams.get('q') || '').trim().slice(0, 80);
+    if (!/^[\p{L}0-9 _()'’ʻ,.+\-–−*]{2,80}$/u.test(t)) return err(400, 'Bad title');
+    return json(await wikiCard(env, t, q), 200, { 'cache-control': 'public, max-age=86400' });
   }
   if (p === '/api/pub/nasa') {
     const q = (url.searchParams.get('q') || '').trim().slice(0, 80), type = url.searchParams.get('type') === 'video' ? 'video' : 'image';

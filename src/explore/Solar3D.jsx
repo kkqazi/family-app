@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { PLANETS, MOON } from './data.js';
 import { tex, markSeen, auto } from './media.js';
-import { say, hush } from '../kids/kit.jsx';
+import { say, hush } from './speech.js';
 import { Volume2, X, Pause, Play } from 'lucide-react';
 
 /* A real 3D solar system: drag to turn, pinch to zoom, tap a planet to fly to it.

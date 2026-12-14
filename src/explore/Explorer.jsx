@@ -3,16 +3,21 @@ import { DEEP, VIDEOS, FILMS, ERAS, DINOS, NOT_DINOS, IMG } from './data.js';
 import { useWiki, useNasa, wikiPic, dinoPic, tex, markSeen, useStars, auto, useNarrating, setNarrating } from './media.js';
 import Film from './Film.jsx';
 import { ChatQuiz, Guide, BlackHoleLab, GravityLab, FossilDig } from './Play.jsx';
-import { say, hush, VoicePicker } from '../kids/kit.jsx';
-import { ChevronLeft, Star, Volume2, VolumeX, Sun as SunIcon, Orbit, Telescope, Clapperboard, Video, Atom, Rocket, MessageCircle, Hourglass, Bone, Ruler, HelpCircle, Settings2, X, Home } from 'lucide-react';
+import { VoicePicker } from '../kids/kit.jsx';
+import { say, hush } from './speech.js';
+import { ChevronLeft, Star, Volume2, VolumeX, Sun as SunIcon, Orbit, Telescope, Clapperboard, Video, Atom, Rocket, MessageCircle, Hourglass, Bone, Ruler, HelpCircle, Settings2, X, Home, Sparkles, BookOpen } from 'lucide-react';
 
 const Solar3D = lazy(() => import('./Solar3D.jsx'));   // three.js only loads when needed
 import StarSizes from './StarSizes.jsx';
+import Scale from './Scale.jsx';
+import Atlas from './Atlas.jsx';
+import { ATLAS_COUNT } from './atlas.js';
+import { COSMOS } from './cosmos.js';
 
 export default function Explorer() {
   const [nav, setNav] = useState(() => { try { return JSON.parse(sessionStorage.getItem('ex_nav')) || [{ v: 'home' }]; } catch (e) { return [{ v: 'home' }]; } });
   const cur = nav[nav.length - 1];
-  const go = v => { hush(); setNav(n => n.concat(v)); window.scrollTo(0, 0); };
+  const go = (v, replace) => { hush(); setNav(n => replace ? n.slice(0, -1).concat(v) : n.concat(v)); window.scrollTo(0, 0); };
   const back = () => { hush(); setNav(n => n.length > 1 ? n.slice(0, -1) : n); };
   useEffect(() => { sessionStorage.setItem('ex_nav', JSON.stringify(nav)); }, [nav]);
   useEffect(() => { const f = () => back(); window.addEventListener('ex:back', f); return () => window.removeEventListener('ex:back', f); }, []);
@@ -20,7 +25,7 @@ export default function Explorer() {
   const world = cur.world || (cur.v.startsWith('dino') || ['era', 'dig', 'size'].includes(cur.v) ? 'dino' : cur.v === 'home' ? 'home' : 'space');
   const [settings, setSettings] = useState(false);
   if (cur.v === 'film') return <Film film={FILMS[cur.id]} onClose={back} onDone={() => markSeen('film:' + cur.id)} />;
-  return <div className={'ex w-' + world + (cur.v === 'solar' || cur.v === 'bh' || cur.v === 'stars' ? ' full' : '')}>
+  return <div className={'ex w-' + world + (cur.v === 'solar' || cur.v === 'bh' || cur.v === 'stars' || cur.v === 'cosmos' ? ' full' : '')}>
     <header className="ex-top">
       {nav.length > 1 ? <button className="ex-back" onClick={back}><ChevronLeft /> Back</button> : <a className="ex-back" href="/"><Home /> Family</a>}
       <span className="grow" />
@@ -34,6 +39,8 @@ export default function Explorer() {
       {cur.v === 'dino' && <DinoHub go={go} />}
       {cur.v === 'solar' && <Suspense fallback={<div className="ex-empty">Loading the solar system…</div>}><Solar3D /></Suspense>}
       {cur.v === 'stars' && <StarSizes />}
+      {cur.v === 'cosmos' && <Scale items={COSMOS} />}
+      {cur.v === 'atlas' && <Atlas go={go} open={cur.open} />}
       {cur.v === 'deep' && <Deep go={go} />}
       {cur.v === 'pic' && <PicView item={DEEP.find(d => d.id === cur.id)} />}
       {cur.v === 'videos' && <Videos />}
@@ -48,7 +55,7 @@ export default function Explorer() {
       {cur.v === 'notdino' && <NotDinos />}
     </main>
     {settings && <div className="ex-sheet" onClick={e => e.target === e.currentTarget && setSettings(false)}><div className="ex-sheet-in"><div className="row-h"><h2>Narrator</h2><button className="ex-x" onClick={() => setSettings(false)} aria-label="Close"><X /></button></div>
-      <p className="vp-note">The narrator is {narr ? 'on' : 'off'}. When it is off, nothing is read out unless you tap a speaker button. Phone voices can sound robotic: on iPhone and iPad, download an <b>Enhanced</b> or <b>Premium</b> voice (Settings → Accessibility → Read &amp; Speak → Voices → English) for the most natural one.</p>
+      <p className="vp-note">The narrator is {narr ? 'on' : 'off'}. It reads with a natural recorded voice (Emma). When it is off, nothing is read out unless you tap a speaker button. The phone voice below is only used for the rare lines that have not been recorded, such as today's AI quiz.</p>
       <button className="vp-toggle" onClick={() => setNarrating(!narr)}>{narr ? 'Turn the narrator off' : 'Turn the narrator on'}</button>
       <VoicePicker /></div></div>}
   </div>;
@@ -81,6 +88,8 @@ function SpaceHub({ go }) {
     <h1 className="ex-h1">Space</h1>
     <div className="tiles">
       <Tile I={Orbit} title="Solar system in 3D" line="Spin it, zoom in, tap a planet" onClick={() => go({ v: 'solar' })} tone="hero" />
+      <Tile I={Sparkles} title="Everything, smallest to biggest" line="Planets, stars, black holes, nebulae, galaxies… all the way to the multiverse" onClick={() => go({ v: 'cosmos' })} tone="hero" />
+      <Tile I={BookOpen} title="Space encyclopedia" line={`${ATLAS_COUNT} moons, exoplanets, pulsars, nebulae, galaxies, constellations and mysteries`} onClick={() => go({ v: 'atlas' })} tone="hero" />
       <Tile I={SunIcon} title="Biggest stars" line="From Earth to UY Scuti and beyond — smallest to biggest" onClick={() => go({ v: 'stars' })} tone="hero" />
       <Tile I={Clapperboard} title="Film: The life of a star" line="From a cloud of gas to a black hole" onClick={() => go({ v: 'film', id: 'star' })} />
       <Tile I={Clapperboard} title="Film: To the edge of the universe" line="From Earth to the farthest galaxies" onClick={() => go({ v: 'film', id: 'journey' })} />

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSrc, auto } from './media.js';
-import { say, hush } from '../kids/kit.jsx';
+import { say, hush } from './speech.js';
 import { Play, Pause, SkipBack, SkipForward, X, Captions } from 'lucide-react';
 
 /* Drawn animations used inside films: a collapsing gas cloud, a black hole, the asteroid. */

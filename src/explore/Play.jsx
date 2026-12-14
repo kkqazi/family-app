@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CHATS, GRAV, DINOS, IMG } from './data.js';
-import { addStars, auto } from './media.js';
-import { say, hush, chime, shuffle } from '../kids/kit.jsx';
+import { CHATS, GRAV, DINOS, IMG, BH_TIPS } from './data.js';
+import { addStars, auto, narrating } from './media.js';
+import { chime, shuffle } from '../kids/kit.jsx';
+import { say, hush } from './speech.js';
 import { Volume2, RotateCcw, Sparkles } from 'lucide-react';
 
 /* ---------------- Chat with Nova or Rex: riddles and big questions, like a conversation ---------------- */
@@ -16,7 +17,12 @@ export function ChatQuiz({ world, n = 10 }) {
   const deck = useMemo(() => { const b = shuffle(C.bank); const qs = b.filter(x => !x.think).slice(0, n - 3), th = b.filter(x => x.think).slice(0, 3); const out = []; qs.forEach((q, k) => { out.push(q); if (k % 3 === 2 && th.length) out.push(th.shift()); }); return out.concat(th).slice(0, n).map(q => q.o ? (() => { const ord = shuffle(q.o.map((_, k) => k)); return { ...q, o: ord.map(k => q.o[k]), a: ord.indexOf(q.a) }; })() : q); }, [world, n]);
   const [msgs, setMsgs] = useState([]); const [i, setI] = useState(-1); const [typing, setTyping] = useState(false); const [right, setRight] = useState(0); const [waiting, setWaiting] = useState(false);
   const end = useRef(null);
-  const guideSay = (text, then) => { setTyping(true); setTimeout(() => { setTyping(false); setMsgs(m => m.concat({ from: 'g', text })); auto(text); then && setTimeout(then, 250); }, 700 + Math.min(1400, text.length * 12)); };
+  const guideSay = (text, then) => { setTyping(true); setTimeout(() => {
+    setTyping(false); setMsgs(m => m.concat({ from: 'g', text }));
+    // let Nova or Rex finish talking before the next message (the narrator voice would otherwise be cut off)
+    let fired = false; const go = () => { if (!fired) { fired = true; then && setTimeout(then, 250); } };
+    if (narrating()) { auto(text, undefined, go); setTimeout(go, 4000 + text.length * 90); } else go();
+  }, 700 + Math.min(1400, text.length * 12)); };
   useEffect(() => { guideSay(C.intro, () => setI(0)); return () => hush(); }, []);
   useEffect(() => { if (i < 0) return; if (i >= deck.length) { const s = right >= deck.filter(q => q.o).length * 0.8 ? 3 : 2; addStars(s); guideSay(`That was brilliant, Eli! You got ${right} riddles right and shared ${deck.filter(q => q.think).length} big ideas. You earned ${s} stars!`); return; }
     const q = deck[i]; guideSay(q.think ? 'Big question: ' + q.think : q.q, () => setWaiting(true)); }, [i]);
@@ -45,9 +51,8 @@ export function ChatQuiz({ world, n = 10 }) {
 /* ---------------- Black hole lab ---------------- */
 export function BlackHoleLab() {
   const ref = useRef(null); const st = useRef({ objs: [], mass: 1, eaten: 0 }); const [eaten, setEaten] = useState(0); const [tip, setTip] = useState(0);
-  const TIPS = ['Tap anywhere to throw a star towards the black hole.', 'Things far away go round and round — like planets round the Sun.', 'Too close, and gravity stretches things like spaghetti. Scientists really call it “spaghettification”!', 'The dark circle is the event horizon. Once something crosses it, it can never come back.', 'Every time the black hole eats, it gets a little heavier — and its event horizon grows.'];
-  useEffect(() => { auto(TIPS[0]); const t = setInterval(() => setTip(x => (x + 1) % TIPS.length), 9000); return () => { clearInterval(t); hush(); }; }, []);
-  useEffect(() => { if (tip) auto(TIPS[tip]); }, [tip]);
+  useEffect(() => { auto(BH_TIPS[0]); const t = setInterval(() => setTip(x => (x + 1) % BH_TIPS.length), 9000); return () => { clearInterval(t); hush(); }; }, []);
+  useEffect(() => { if (tip) auto(BH_TIPS[tip]); }, [tip]);
   useEffect(() => {
     const c = ref.current, g = c.getContext('2d'); let raf = 0, t = 0; const S = st.current;
     const fit = () => { const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); c.width = r.width * d; c.height = r.height * d; S.d = d; };
@@ -92,7 +97,7 @@ export function BlackHoleLab() {
   return <div className="lab">
     <canvas ref={ref} className="lab-canvas" />
     <div className="lab-top"><span className="lab-stat">Swallowed: {eaten}</span><button className="ex-btn sm" onClick={burst}><Sparkles /> Throw 6 stars</button></div>
-    <p className="lab-tip">{TIPS[tip]}</p>
+    <p className="lab-tip">{BH_TIPS[tip]}</p>
   </div>;
 }
 

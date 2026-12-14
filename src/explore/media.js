@@ -69,12 +69,12 @@ export function useStars() {
   return s;
 }
 
-// The narrator: off unless the family turns it on (the device voices can sound robotic).
+// The narrator: plays the natural recorded voice (see voice.js); the family can switch it off.
 // Speaker buttons always read aloud when tapped.
-import { say as speak } from '../kids/kit.jsx';
-export const narrating = () => localStorage.getItem('ex_narrate') === '1';
+import { playText } from './voice.js';
+export const narrating = () => localStorage.getItem('ex_narrate') !== '0';   // on by default — it is the natural recorded voice
 export function setNarrating(on) { localStorage.setItem('ex_narrate', on ? '1' : '0'); window.dispatchEvent(new Event('explore:narrate')); }
-export function auto(text, rate, onEnd) { if (narrating()) speak(text, rate, onEnd); }
+export function auto(text, rate, onEnd) { if (narrating()) playText(text, onEnd); }   // never the robotic device voice
 export function useNarrating() {
   const [on, setOn] = useState(narrating());
   useEffect(() => { const f = () => setOn(narrating()); window.addEventListener('explore:narrate', f); return () => window.removeEventListener('explore:narrate', f); }, []);
