@@ -1,12 +1,41 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { SHELVES, ATLAS_COUNT, STATUS } from './atlas.js';
-import { useJSON, markSeen, auto } from './media.js';
+import { markSeen, auto } from './media.js';
 import { say } from './speech.js';
 import { Search, Volume2, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 
 /* Space encyclopedia: every object Eli asked for, on shelves, with a live picture and a children's
  * encyclopedia entry (Simple English Wikipedia) for each. */
-const cardUrl = it => '/api/pub/card?t=' + encodeURIComponent(it[2] || it[0]) + '&q=' + encodeURIComponent(it[3] || it[0].replace(/’/g, "'"));
+/* Look-ups go straight from the device to Wikipedia (it allows this), so busy shared servers are never rate-limited.
+ * Order: the exact page → a search (only accepted if it mentions the name) → the Simple English version of that page. */
+const CK = 'fam_atlas_cards_v1';
+let cards = {}; try { cards = JSON.parse(localStorage.getItem(CK) || '{}'); } catch (e) { cards = {}; }
+const WP = (host, path) => fetch(`https://${host}.wikipedia.org${path}`).then(r => r.ok ? r.json() : r.status === 404 ? null : Promise.reject(new Error(r.status)));
+const sum = (host, t) => WP(host, '/api/rest_v1/page/summary/' + encodeURIComponent(t.replace(/ /g, '_')));
+const good = s => s && s.type !== 'disambiguation' && s.extract;
+const norm = x => x.toLowerCase().replace(/[’']/g, '').replace(/[−–]/g, '-');
+async function lookCard(it) {
+  const name = it[0].replace(/’/g, "'"), key = it[2] || name;
+  if (cards[key] && Date.now() - cards[key].at < 30 * 86400000) return cards[key].v;
+  let en = await sum('en', key);
+  if (!good(en)) {
+    const j = await WP('en', '/w/api.php?action=query&list=search&srlimit=3&format=json&origin=*&srsearch=' + encodeURIComponent(it[3] || name));
+    const word = norm(name.split(/[ (]/)[0]);
+    for (const h of (j && j.query && j.query.search) || []) { const s = await sum('en', h.title); if (good(s) && (norm(s.title).includes(word) || norm(s.extract).includes(word))) { en = s; break; } }
+    if (!good(en)) en = null;
+  }
+  let simple = await sum('simple', en ? en.title : key).catch(() => null); if (!good(simple)) simple = null;
+  const pick = s => s && { title: s.title, extract: s.extract, page: s.content_urls && s.content_urls.desktop && s.content_urls.desktop.page };
+  const img = s => s && (s.thumbnail ? s.thumbnail.source.replace(/\/\d+px-/, '/800px-') : s.originalimage ? s.originalimage.source : '');
+  const v = en || simple ? { simple: pick(simple), en: pick(en), img: img(en) || img(simple) || '' } : { miss: true };
+  if (!v.miss) { cards[key] = { v, at: Date.now() }; try { localStorage.setItem(CK, JSON.stringify(cards)); } catch (e) { cards = {}; } }
+  return v;
+}
+function useCard(it) {
+  const [s, setS] = useState({ data: null, err: null });
+  useEffect(() => { let live = true; setS({ data: null, err: null }); lookCard(it).then(d => live && setS({ data: d, err: null })).catch(e => live && setS({ data: null, err: e })); return () => { live = false; }; }, [it[0]]);
+  return s;
+}
 export const atlasLine = it => `${it[0]}. ${it[1]}`;
 
 export default function Atlas({ go, open }) {
@@ -27,7 +56,7 @@ export default function Atlas({ go, open }) {
 
 function AtlasCard({ shelf, k, go }) {
   const it = shelf.items[k];
-  const { data, err } = useJSON(cardUrl(it));
+  const { data, err } = useCard(it);
   const [more, setMore] = useState(false);
   useEffect(() => { setMore(false); markSeen('atlas:' + it[0]); auto(atlasLine(it)); }, [shelf.id, k]);
   const text = data && (data.simple || data.en), jump = n => go({ v: 'atlas', open: { s: shelf.id, k: n } }, true);
