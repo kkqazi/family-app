@@ -1,0 +1,15 @@
+{
+  "id": "/explore/",
+  "name": "Eli’s Explorer — Space & Dinosaurs",
+  "short_name": "Explorer",
+  "start_url": "/explore/",
+  "scope": "/explore/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#05060F",
+  "theme_color": "#05060F",
+  "icons": [
+    { "src": "/explore/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/explore/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

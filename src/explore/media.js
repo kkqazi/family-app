@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'react';
+
+/* Live pictures and videos through our own server, which caches them for a month:
+ *   /api/pub/wiki?t=Title      → Wikipedia summary + lead picture + an artist's restoration if there is one
+ *   /api/pub/nasa?q=…&type=…   → NASA image and video library (public domain)
+ *   /api/pub/tex/<name>        → planet textures (Solar System Scope, CC BY 4.0) */
+const mem = new Map();
+const LS = 'fam_explore_media_v1';
+let store = {};
+try { store = JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) { store = {}; }
+const save = () => { try { localStorage.setItem(LS, JSON.stringify(store)); } catch (e) { store = {}; } };
+
+export function fetchJSON(url) {
+  if (mem.has(url)) return mem.get(url);
+  const hit = store[url];
+  if (hit && Date.now() - hit.at < 7 * 86400000) { const p = Promise.resolve(hit.v); mem.set(url, p); return p; }
+  const p = fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error(r.status))).then(v => { store[url] = { v, at: Date.now() }; save(); return v; });
+  p.catch(() => mem.delete(url));
+  mem.set(url, p); return p;
+}
+export const wikiUrl = t => '/api/pub/wiki?t=' + encodeURIComponent(t);
+export const nasaUrl = (q, type = 'image') => `/api/pub/nasa?type=${type}&q=${encodeURIComponent(q)}`;
+export const tex = n => '/api/pub/tex/' + n;
+
+export function useJSON(url) {
+  const [s, setS] = useState({ data: null, err: null });
+  useEffect(() => { let live = true; if (!url) return; setS({ data: null, err: null }); fetchJSON(url).then(d => live && setS({ data: d, err: null })).catch(e => live && setS({ data: null, err: e })); return () => { live = false; }; }, [url]);
+  return s;
+}
+export const useWiki = t => useJSON(t ? wikiUrl(t) : null);
+export const useNasa = (q, type) => useJSON(q ? nasaUrl(q, type) : null);
+
+// Pick the best picture: an artist's restoration when asked for ("how it looked"), else the lead picture
+export function wikiPic(d, prefer) {
+  if (!d) return null;
+  if (prefer === 'art' && d.art) return { src: d.art.src, credit: 'Wikimedia Commons', caption: d.art.caption, page: d.page };
+  if (d.lead) return { src: d.lead, credit: 'Wikipedia', caption: '', page: d.page };
+  if (d.art) return { src: d.art.src, credit: 'Wikimedia Commons', caption: d.art.caption, page: d.page };
+  return null;
+}
+// Resolve any film/scene source to a picture
+export function useSrc(src) {
+  const w = useWiki(src && src.wiki), n = useNasa(src && src.nasa, 'image');
+  if (!src || src.art) return { pic: null, loading: false };
+  if (src.wiki) return { pic: wikiPic(w.data, src.prefer), loading: !w.data && !w.err, err: w.err };
+  const it = n.data && n.data[0];
+  return { pic: it ? { src: it.src, credit: it.credit, caption: it.title } : null, loading: !n.data && !n.err, err: n.err };
+}
+
+// Stars and the explorer passport (kept on this device)
+const PK = 'fam_explore_passport';
+export function passport() { try { return JSON.parse(localStorage.getItem(PK) || '{"stars":0,"seen":[]}'); } catch (e) { return { stars: 0, seen: [] }; } }
+export function addStars(n) { const p = passport(); p.stars += n; localStorage.setItem(PK, JSON.stringify(p)); window.dispatchEvent(new Event('explore:stars')); return p.stars; }
+export function markSeen(id) { const p = passport(); if (!p.seen.includes(id)) { p.seen.push(id); p.stars += 1; localStorage.setItem(PK, JSON.stringify(p)); window.dispatchEvent(new Event('explore:stars')); } }
+export function useStars() {
+  const [s, setS] = useState(passport().stars);
+  useEffect(() => { const f = () => setS(passport().stars); window.addEventListener('explore:stars', f); return () => window.removeEventListener('explore:stars', f); }, []);
+  return s;
+}

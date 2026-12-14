@@ -4,6 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   define: { __BUILD__: JSON.stringify(new Date().toISOString()) },
+  build: { rollupOptions: { input: { main: 'index.html', explore: 'explore/index.html' } } },
   plugins: [
     react(),
     VitePWA({
@@ -12,7 +13,7 @@ export default defineConfig({
       filename: 'sw.js',
       registerType: 'autoUpdate',
       injectRegister: false,
-      injectManifest: { globPatterns: ['**/*.{js,css,html,png,svg,woff2}'], rollupFormat: 'iife', maximumFileSizeToCacheInBytes: 4000000 },
+      injectManifest: { globPatterns: ['**/*.{js,css,html,png,svg,woff2}'], globIgnores: ['explore/**', 'assets/explore-*', 'assets/Solar3D-*'], rollupFormat: 'iife', maximumFileSizeToCacheInBytes: 4000000 },
       manifest: {
         id: '/',
         name: 'Family',

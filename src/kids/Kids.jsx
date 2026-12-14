@@ -221,6 +221,7 @@ function TodayStrip({ onOpen }) {
   const { today } = useToday();
   const n = today && today.kids ? today.kids.length : 0;
   return <div className="k-today">
+    <a className="k-tcard k-explore" href="/explore/"><Orbit className="ico" /><span><b>Explorer: Space &amp; Dinosaurs</b><small>3D planets, films, black holes, fossil digs</small></span></a>
     <button className="k-tcard" onClick={() => onOpen({ v: 'news' })}><Newspaper className="ico" /><span><b>What’s happening in the world</b><small>{n ? `${n} stories for children today` : 'Science, space, animals and inventions'}</small></span></button>
     <button className="k-tcard" onClick={() => onOpen({ v: 'game', g: 'quiz' })}><Sparkles className="ico" /><span><b>Today’s quiz</b><small>New questions every morning</small></span></button>
   </div>;

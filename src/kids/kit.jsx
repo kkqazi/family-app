@@ -24,7 +24,7 @@ function pickVoice() {
 }
 if (typeof window !== 'undefined' && window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 export function setVoice(id) { localStorage.setItem('fam_voice', id); pickVoice(); }
-export function say(text, rate) {
+export function say(text, rate, onEnd) {
   try {
     if (!window.speechSynthesis || !text) return;
     speechSynthesis.cancel();
@@ -32,10 +32,12 @@ export function say(text, rate) {
     const clean = String(text).replace(/[^\p{L}\p{N}\s.,!?'’:;—–-]/gu, '').replace(/\s+/g, ' ').trim();
     const parts = clean.match(/[^.!?]+[.!?]*/g) || [clean];
     const r = rate || (+localStorage.getItem('fam_voice_rate') || 0.96);
-    parts.forEach(s => {
+    parts.forEach((s, i) => {
       const u = new SpeechSynthesisUtterance(s.trim());
       if (voice) u.voice = voice; u.lang = (voice && voice.lang) || 'en-GB';
-      u.rate = r; u.pitch = 1; speechSynthesis.speak(u);
+      u.rate = r; u.pitch = 1;
+      if (onEnd && i === parts.length - 1) { u.onend = () => onEnd(); u.onerror = () => onEnd(); }
+      speechSynthesis.speak(u);
     });
   } catch (e) { /* no speech on this device */ }
 }
@@ -59,7 +61,7 @@ export function VoicePicker() {
     {!all && !q && list.length > 12 && <button className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => setAll(true)}>Show all {list.length} voices</button>}
     <label className="l" style={{ marginTop: 12 }}>Speed</label>
     <input type="range" min="0.8" max="1.1" step="0.02" value={rate} onChange={e => { setRate(+e.target.value); localStorage.setItem('fam_voice_rate', e.target.value); }} onMouseUp={() => say('This is how fast I will read.')} onTouchEnd={() => say('This is how fast I will read.')} style={{ width: '100%' }} />
-    <p className="muted sm" style={{ marginTop: 10 }}>{ios ? 'Want a voice that is not listed, like Arthur? On the iPhone or iPad: Settings → Accessibility → Spoken Content → Voices → English → Arthur → download the Enhanced version. Then close the Family app completely (swipe it away) and open it again — new voices only appear after a restart.' : 'For a more human voice, choose one marked Enhanced, Premium or Natural, or install a better English voice in your device’s speech settings, then restart the app.'}</p>
+    <p className="muted sm" style={{ marginTop: 10 }}>{ios ? 'Want a voice that is not listed, like Arthur? On the iPhone or iPad: Settings → Accessibility → Read & Speak (or Spoken Content) → Voices → English → Arthur → download the Enhanced version. Then close the Family app completely (swipe it away) and open it again — new voices only appear after a restart.' : 'For a more human voice, choose one marked Enhanced, Premium or Natural, or install a better English voice in your device’s speech settings, then restart the app.'}</p>
   </div>;
 }
 export const hush = () => { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* */ } };

@@ -7,7 +7,7 @@ import DailyQuiz from '../games/DailyQuiz.jsx';
 import { useChildren } from '../kids/Kids.jsx';
 import { VoicePicker } from '../kids/kit.jsx';
 import { flagOf } from '../world.js';
-import { Grid3x3, Flag, Sparkles, ChevronLeft, ChevronRight, Rocket, Volume2, MessageSquarePlus } from 'lucide-react';
+import { Grid3x3, Flag, Sparkles, ChevronLeft, ChevronRight, Rocket, Volume2, MessageSquarePlus, Orbit } from 'lucide-react';
 
 /* Games: the children's Kids Corner and the grown-ups' games, one tap from the menu. */
 export default function Games() {
@@ -33,6 +33,11 @@ function Hub({ open }) {
       <span className="grow"><b>Kids Corner</b><span>The universe, dinosaurs, flags of the world, history, Sudoku and maths — locked so children can’t wander off.{stars ? ` ${stars} stars this week.` : ''}</span></span>
       <ChevronRight className="ico" />
     </button>
+    <a className="gm-kids gm-explore" href="/explore/">
+      <span className="gm-kids-art" aria-hidden><Orbit /></span>
+      <span className="grow"><b>Eli’s Explorer — Space &amp; Dinosaurs</b><span>A 3D solar system, narrated films, real NASA pictures, a black hole lab, fossil digs and chats with Nova and Rex. Add it to the Home Screen as its own app.</span></span>
+      <ChevronRight className="ico" />
+    </a>
     <h2 className="h2" style={{ marginTop: 22 }}>For grown-ups</h2>
     <div className="gm-grid">
       <button className="gm-tile" onClick={() => open({ v: 'sudoku' })}><span className="gm-ic s"><Grid3x3 /></span><b>Sudoku</b><span>Easy to Expert · notes, hints, best times</span>{best.length > 0 && <small>Best: {best.join(' · ')}</small>}</button>

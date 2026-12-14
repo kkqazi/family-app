@@ -8,5 +8,5 @@ export default defineConfig({
   resolve: { alias: [
     { find: /^firebase\/app$/, replacement: m('app.js') }, { find: /^firebase\/auth$/, replacement: m('auth.js') },
     { find: /^firebase\/firestore$/, replacement: m('firestore.js') } ] },
-  build: { outDir: 'dist-mock' }
+  build: { outDir: 'dist-mock', rollupOptions: { input: { main: 'index.html', explore: 'explore/index.html' } } }
 });

@@ -585,3 +585,7 @@ nav.bn .brand{display:none}
 .k-count .op{font-size:44px;color:var(--ink2)}.k-count .gone{opacity:.25;text-decoration:line-through}
 .k-sumtxt{width:100%;text-align:center;font-size:34px;font-weight:650;color:var(--ink)}
 .fg.kids .fg-q{font-size:26px}.fg.kids .fg-flag .fl{font-size:92px}
+.gm-explore{margin-top:10px;text-decoration:none;background:radial-gradient(120% 140% at 100% 0%,#6B3F1C 0%,#1B2414 55%,#0B1026 100%)}
+.k-tcard.k-explore{text-decoration:none;color:inherit;background:linear-gradient(135deg,#0B1026,#2B3A8C);color:#fff;border:0}
+.k-tcard.k-explore small{color:rgba(255,255,255,.75)}.k-tcard.k-explore>.ico{background:rgba(255,255,255,.14);color:#fff}
+@media(min-width:900px){.k-today{grid-template-columns:repeat(3,1fr)}}

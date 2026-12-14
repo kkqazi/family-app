@@ -256,6 +256,78 @@ async function holidays(env, ccs) {
 }
 async function isAdmin(env, me) { const fam = fields(await fsGet(env, me.token, 'families/main')); return (fam.admins || []).includes(me.uid); }
 
+
+/* ---------- Eli's Explorer: public, cached look-ups (no sign-in; no personal data) ----------
+ * Wikipedia text + pictures, NASA image/video library, and CC BY 4.0 planet textures from Solar System Scope. */
+const TEX = ['sun', 'mercury', 'venus_atmosphere', 'earth_daymap', 'earth_clouds', 'moon', 'mars', 'jupiter', 'saturn', 'saturn_ring_alpha', 'uranus', 'neptune', 'stars_milky_way'];
+const WIKI_UA = { 'user-agent': 'QaziFamilyApp/1.0 (private family learning app)', accept: 'application/json' };
+const fixUrl = u => !u ? '' : u.startsWith('//') ? 'https:' + u : u;
+async function wikiInfo(env, title) {
+  return cachedJSON(env, 'pub/wiki/' + title.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.json', 30 * 86400000, async () => {
+    const t = encodeURIComponent(title.replace(/ /g, '_'));
+    const s = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${t}`, { headers: WIKI_UA, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null);
+    if (!s) throw new Error('wiki ' + title);
+    let art = null;
+    try {
+      const ml = await fetch(`https://en.wikipedia.org/api/rest_v1/page/media-list/${t}`, { headers: WIKI_UA, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null);
+      const imgs = ((ml && ml.items) || []).filter(x => x.type === 'image' && x.srcset && x.srcset.length && !/\.svg$/i.test(x.title || ''));
+      const pick = imgs.find(x => /restoration|reconstruction|life appearance|artist|illustration|depiction|impression/i.test((x.caption && x.caption.text) || ''));
+      const best = x => fixUrl((x.srcset.find(z => z.scale === '2x') || x.srcset[x.srcset.length - 1]).src);
+      if (pick) art = { src: best(pick), caption: (pick.caption && pick.caption.text || '').slice(0, 200), file: pick.title };
+      var gallery = imgs.slice(0, 8).map(x => ({ src: best(x), caption: (x.caption && x.caption.text || '').slice(0, 160), file: x.title }));
+    } catch (e) { /* summary is enough */ }
+    return { title: s.title, extract: s.extract, page: s.content_urls && s.content_urls.desktop && s.content_urls.desktop.page,
+      lead: s.originalimage ? fixUrl(s.originalimage.width > 1600 && s.thumbnail && /\/thumb\//.test(s.thumbnail.source) ? s.thumbnail.source.replace(/\/\d+px-/, '/1280px-') : s.originalimage.source) : '', leadFull: s.originalimage ? fixUrl(s.originalimage.source) : '',
+      art, gallery: gallery || [] };
+  });
+}
+async function nasaFind(env, q, type) {
+  return cachedJSON(env, 'pub/nasa/' + type + '_' + q.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.json', 30 * 86400000, async () => {
+    const r = await fetch(`https://images-api.nasa.gov/search?q=${encodeURIComponent(q)}&media_type=${type}&page_size=12`, { signal: AbortSignal.timeout(9000) });
+    if (!r.ok) throw new Error('nasa ' + r.status);
+    const items = ((await r.json()).collection || {}).items || [];
+    const out = [];
+    for (const it of items.slice(0, type === 'video' ? 4 : 6)) {
+      const d = (it.data || [])[0] || {}; if (!d.nasa_id) continue;
+      let files = [];
+      try { files = (((await fetch(`https://images-api.nasa.gov/asset/${encodeURIComponent(d.nasa_id)}`, { signal: AbortSignal.timeout(8000) }).then(x => x.json())).collection || {}).items || []).map(x => x.href); } catch (e) { continue; }
+      const pickF = res => res.map(rx => files.find(f => rx.test(f))).find(Boolean);
+      const src = type === 'video' ? pickF([/~mobile\.mp4$/i, /~medium\.mp4$/i, /~small\.mp4$/i, /\.mp4$/i]) : pickF([/~large\.jpe?g$/i, /~medium\.jpe?g$/i, /~orig\.jpe?g$/i, /\.jpe?g$/i]);
+      if (!src) continue;
+      out.push({ id: d.nasa_id, title: d.title, description: String(d.description || '').replace(/<[^>]+>/g, '').slice(0, 400), src: src.replace(/^http:/, 'https:'), poster: type === 'video' ? pickF([/~thumb\.jpe?g$/i, /\.jpe?g$/i]) || '' : '', credit: d.center ? 'NASA ' + d.center : 'NASA' });
+      if (out.length >= 3) break;
+    }
+    if (!out.length) throw new Error('nasa none');
+    return out;
+  });
+}
+async function publicRoute(env, p, url) {
+  if (p === '/api/pub/wiki') {
+    const t = (url.searchParams.get('t') || '').trim();
+    if (!/^[\p{L}0-9 _()'’,.\-–]{2,80}$/u.test(t)) return err(400, 'Bad title');
+    return json(await wikiInfo(env, t), 200, { 'cache-control': 'public, max-age=86400' });
+  }
+  if (p === '/api/pub/nasa') {
+    const q = (url.searchParams.get('q') || '').trim().slice(0, 80), type = url.searchParams.get('type') === 'video' ? 'video' : 'image';
+    if (q.length < 2) return err(400, 'Bad query');
+    return json(await nasaFind(env, q, type), 200, { 'cache-control': 'public, max-age=86400' });
+  }
+  const tm = p.match(/^\/api\/pub\/tex\/([a-z_]+)$/);
+  if (tm && TEX.includes(tm[1])) {
+    const key = 'pub/tex/' + tm[1];
+    let o = await env.BUCKET.get(key);
+    if (!o) {
+      const ext = tm[1] === 'saturn_ring_alpha' ? 'png' : 'jpg';
+      const r = await fetch(`https://www.solarsystemscope.com/textures/download/2k_${tm[1]}.${ext}`, { signal: AbortSignal.timeout(15000) });
+      if (!r.ok) return err(502, 'Texture unavailable');
+      await env.BUCKET.put(key, await r.arrayBuffer(), { httpMetadata: { contentType: ext === 'png' ? 'image/png' : 'image/jpeg' } });
+      o = await env.BUCKET.get(key);
+    }
+    return new Response(o.body, { headers: { 'content-type': o.httpMetadata && o.httpMetadata.contentType || 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*' } });
+  }
+  return null;
+}
+
 /* ---------- link previews ---------- */
 export async function linkInfo(link, ctx) {
   const cache = caches.default, key = new Request('https://cache.family/link/' + encodeURIComponent(link));
@@ -361,6 +433,7 @@ async function api(req, env, ctx, url) {
   let vm = p.match(/^\/api\/media\/([A-Za-z0-9_-]{10,40})$/);
   if (vm && (m === 'GET' || m === 'HEAD')) return serveMedia(env, req, 'media/' + vm[1]);
   // public health check for the news sources (fixed place, no family data)
+  if (p.startsWith('/api/pub/') && m === 'GET') { try { const r = await publicRoute(env, p, url); if (r) return r; } catch (e) { return err(502, 'Source unavailable'); } return err(404, 'Not found'); }
   if (p === '/api/news-check' && m === 'GET') {
     const r = await news((url.searchParams.get('place') || 'Milton Keynes').slice(0, 60), ctx, true);
     return json({ ok: r.items.length > 0, count: r.items.length, tried: r.tried, first: r.items[0]?.t || null });
