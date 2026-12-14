@@ -263,7 +263,7 @@ const TEX = ['sun', 'mercury', 'venus_atmosphere', 'earth_daymap', 'earth_clouds
 const WIKI_UA = { 'user-agent': 'QaziFamilyApp/1.0 (private family learning app)', accept: 'application/json' };
 const fixUrl = u => !u ? '' : u.startsWith('//') ? 'https:' + u : u;
 async function wikiInfo(env, title) {
-  return cachedJSON(env, 'pub/wiki2/' + title.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.json', 30 * 86400000, async () => {
+  return cachedJSON(env, 'pub/wiki3/' + title.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.json', 30 * 86400000, async () => {
     const t = encodeURIComponent(title.replace(/ /g, '_'));
     const s = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${t}`, { headers: WIKI_UA, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null);
     if (!s) throw new Error('wiki ' + title);
@@ -272,7 +272,7 @@ async function wikiInfo(env, title) {
       const ml = await fetch(`https://en.wikipedia.org/api/rest_v1/page/media-list/${t}`, { headers: WIKI_UA, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null);
       const imgs = ((ml && ml.items) || []).filter(x => x.type === 'image' && x.srcset && x.srcset.length && !/\.svg$/i.test(x.title || ''));
       const BAD = /skelet|skull|mount|cast\b|bone|holotype|specimen|diagram|size|vertebra|excavat|outdated|jaw|tooth|teeth|fossil|map|cladogram|footprint|track|egg|femur|humerus|museum|exhibit|replica|statue|sculpture|model|\b1[89]\d\d\b/i;
-      const score = x => { const t = x.title + ' ' + ((x.caption && x.caption.text) || ''); let v = 0; if (/life restoration|life reconstruction|restoration of|life appearance/i.test(t)) v += 6; else if (/restoration|reconstruction|depiction|illustration/i.test(t)) v += 3; if (BAD.test(t)) v -= 10; return v; };
+      const score = x => { const t = x.title + ' ' + ((x.caption && x.caption.text) || ''); let v = 0; if (/life restoration|life reconstruction|restoration of|life appearance/i.test(t)) v += 6; else if (/restoration|reconstruction|depiction|illustration/i.test(t)) v += 3; if (BAD.test(t)) v -= 10; if (/juvenile|speculative|outline/i.test(t)) v -= 4; return v; };
       const ranked = imgs.map(x => [score(x), x]).filter(z => z[0] > 0).sort((p1, p2) => p2[0] - p1[0]);
       const pick = ranked.length ? ranked[0][1] : null;
       const best = x => fixUrl((x.srcset.find(z => z.scale === '2x') || x.srcset[x.srcset.length - 1]).src);

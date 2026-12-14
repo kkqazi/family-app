@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
  *   /api/pub/nasa?q=…&type=…   → NASA image and video library (public domain)
  *   /api/pub/tex/<name>        → planet textures (Solar System Scope, CC BY 4.0) */
 const mem = new Map();
-const LS = 'fam_explore_media_v1';
+const LS = 'fam_explore_media_v2';
 let store = {};
 try { store = JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) { store = {}; }
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(store)); } catch (e) { store = {}; } };
@@ -18,9 +18,9 @@ export function fetchJSON(url) {
   p.catch(() => mem.delete(url));
   mem.set(url, p); return p;
 }
-export const wikiUrl = t => '/api/pub/wiki?t=' + encodeURIComponent(t);
+export const wikiUrl = t => '/api/pub/wiki?v=3&t=' + encodeURIComponent(t);
 // spec: a search string, or { q, id: exact NASA ID, must: words the title must contain }
-export const nasaUrl = (spec, type = 'image') => { const o = typeof spec === 'string' ? { q: spec } : spec; return `/api/pub/nasa?type=${type}&q=${encodeURIComponent(o.q || '')}` + (o.id ? '&id=' + encodeURIComponent(o.id) : '') + (o.must ? '&must=' + encodeURIComponent(o.must) : ''); };
+export const nasaUrl = (spec, type = 'image') => { const o = typeof spec === 'string' ? { q: spec } : spec; return `/api/pub/nasa?v=3&type=${type}&q=${encodeURIComponent(o.q || '')}` + (o.id ? '&id=' + encodeURIComponent(o.id) : '') + (o.must ? '&must=' + encodeURIComponent(o.must) : ''); };
 export const tex = n => '/api/pub/tex/' + n;
 
 export function useJSON(url) {
