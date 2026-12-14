@@ -14,11 +14,11 @@ export function fetchJSON(url) {
   if (mem.has(url)) return mem.get(url);
   const hit = store[url];
   if (hit && Date.now() - hit.at < 7 * 86400000) { const p = Promise.resolve(hit.v); mem.set(url, p); return p; }
-  const p = fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error(r.status))).then(v => { store[url] = { v, at: Date.now() }; save(); return v; });
+  const p = fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error(r.status))).then(v => { if (!v.partial) { store[url] = { v, at: Date.now() }; save(); } return v; });
   p.catch(() => mem.delete(url));
   mem.set(url, p); return p;
 }
-export const wikiUrl = t => '/api/pub/wiki?v=3&t=' + encodeURIComponent(t);
+export const wikiUrl = t => '/api/pub/wiki?v=4&t=' + encodeURIComponent(t);
 // spec: a search string, or { q, id: exact NASA ID, must: words the title must contain }
 export const nasaUrl = (spec, type = 'image') => { const o = typeof spec === 'string' ? { q: spec } : spec; return `/api/pub/nasa?v=3&type=${type}&q=${encodeURIComponent(o.q || '')}` + (o.id ? '&id=' + encodeURIComponent(o.id) : '') + (o.must ? '&must=' + encodeURIComponent(o.must) : ''); };
 export const tex = n => '/api/pub/tex/' + n;
