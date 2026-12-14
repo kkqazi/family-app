@@ -19,7 +19,8 @@ export function fetchJSON(url) {
   mem.set(url, p); return p;
 }
 export const wikiUrl = t => '/api/pub/wiki?t=' + encodeURIComponent(t);
-export const nasaUrl = (q, type = 'image') => `/api/pub/nasa?type=${type}&q=${encodeURIComponent(q)}`;
+// spec: a search string, or { q, id: exact NASA ID, must: words the title must contain }
+export const nasaUrl = (spec, type = 'image') => { const o = typeof spec === 'string' ? { q: spec } : spec; return `/api/pub/nasa?type=${type}&q=${encodeURIComponent(o.q || '')}` + (o.id ? '&id=' + encodeURIComponent(o.id) : '') + (o.must ? '&must=' + encodeURIComponent(o.must) : ''); };
 export const tex = n => '/api/pub/tex/' + n;
 
 export function useJSON(url) {
@@ -28,7 +29,7 @@ export function useJSON(url) {
   return s;
 }
 export const useWiki = t => useJSON(t ? wikiUrl(t) : null);
-export const useNasa = (q, type) => useJSON(q ? nasaUrl(q, type) : null);
+export const useNasa = (spec, type) => useJSON(spec ? nasaUrl(spec, type) : null);
 
 // Pick the best picture: an artist's restoration when asked for ("how it looked"), else the lead picture
 export function wikiPic(d, prefer) {
@@ -40,7 +41,7 @@ export function wikiPic(d, prefer) {
 }
 // Resolve any film/scene source to a picture
 export function useSrc(src) {
-  const w = useWiki(src && src.wiki), n = useNasa(src && src.nasa, 'image');
+  const w = useWiki(src && src.wiki), n = useNasa(src && src.nasa ? { q: src.nasa, id: src.id, must: src.must } : null, 'image');
   if (!src || src.art) return { pic: null, loading: false };
   if (src.wiki) return { pic: wikiPic(w.data, src.prefer), loading: !w.data && !w.err, err: w.err };
   const it = n.data && n.data[0];

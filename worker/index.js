@@ -263,7 +263,7 @@ const TEX = ['sun', 'mercury', 'venus_atmosphere', 'earth_daymap', 'earth_clouds
 const WIKI_UA = { 'user-agent': 'QaziFamilyApp/1.0 (private family learning app)', accept: 'application/json' };
 const fixUrl = u => !u ? '' : u.startsWith('//') ? 'https:' + u : u;
 async function wikiInfo(env, title) {
-  return cachedJSON(env, 'pub/wiki/' + title.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.json', 30 * 86400000, async () => {
+  return cachedJSON(env, 'pub/wiki2/' + title.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.json', 30 * 86400000, async () => {
     const t = encodeURIComponent(title.replace(/ /g, '_'));
     const s = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${t}`, { headers: WIKI_UA, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null);
     if (!s) throw new Error('wiki ' + title);
@@ -271,7 +271,10 @@ async function wikiInfo(env, title) {
     try {
       const ml = await fetch(`https://en.wikipedia.org/api/rest_v1/page/media-list/${t}`, { headers: WIKI_UA, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null);
       const imgs = ((ml && ml.items) || []).filter(x => x.type === 'image' && x.srcset && x.srcset.length && !/\.svg$/i.test(x.title || ''));
-      const pick = imgs.find(x => /restoration|reconstruction|life appearance|artist|illustration|depiction|impression/i.test((x.caption && x.caption.text) || ''));
+      const BAD = /skelet|skull|mount|cast\b|bone|holotype|specimen|diagram|size|vertebra|excavat|outdated|jaw|tooth|teeth|fossil|map|cladogram|footprint|track|egg|femur|humerus|museum|exhibit|replica|statue|sculpture|model|\b1[89]\d\d\b/i;
+      const score = x => { const t = x.title + ' ' + ((x.caption && x.caption.text) || ''); let v = 0; if (/life restoration|life reconstruction|restoration of|life appearance/i.test(t)) v += 6; else if (/restoration|reconstruction|depiction|illustration/i.test(t)) v += 3; if (BAD.test(t)) v -= 10; return v; };
+      const ranked = imgs.map(x => [score(x), x]).filter(z => z[0] > 0).sort((p1, p2) => p2[0] - p1[0]);
+      const pick = ranked.length ? ranked[0][1] : null;
       const best = x => fixUrl((x.srcset.find(z => z.scale === '2x') || x.srcset[x.srcset.length - 1]).src);
       if (pick) art = { src: best(pick), caption: (pick.caption && pick.caption.text || '').slice(0, 200), file: pick.title };
       var gallery = imgs.slice(0, 8).map(x => ({ src: best(x), caption: (x.caption && x.caption.text || '').slice(0, 160), file: x.title }));
@@ -281,20 +284,25 @@ async function wikiInfo(env, title) {
       art, gallery: gallery || [] };
   });
 }
-async function nasaFind(env, q, type) {
-  return cachedJSON(env, 'pub/nasa/' + type + '_' + q.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.json', 30 * 86400000, async () => {
-    const r = await fetch(`https://images-api.nasa.gov/search?q=${encodeURIComponent(q)}&media_type=${type}&page_size=12`, { signal: AbortSignal.timeout(9000) });
-    if (!r.ok) throw new Error('nasa ' + r.status);
-    const items = ((await r.json()).collection || {}).items || [];
+const NASA_JUNK = /briefing|keynote|symposium|press site|patch|hangout|crew|rollout|social media|testing|conference|interview|portrait of|award|ceremony|KSC-\d|illustration|artist|concept/i;
+async function nasaFind(env, q, type, id, must) {
+  const key = 'pub/nasa2/' + type + '_' + (id || q).toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.json';
+  return cachedJSON(env, key, 30 * 86400000, async () => {
+    const search = async u => (((await fetch(u, { signal: AbortSignal.timeout(9000) }).then(r => r.ok ? r.json() : {})).collection || {}).items || []);
+    let items = id ? (await search(`https://images-api.nasa.gov/search?nasa_id=${encodeURIComponent(id)}`)).filter(it => ((it.data || [])[0] || {}).nasa_id === id) : [];
+    if (!items.length && q) {
+      const mustRx = must ? new RegExp(must, 'i') : null;
+      items = (await search(`https://images-api.nasa.gov/search?q=${encodeURIComponent(q)}&media_type=${type}&page_size=20`)).filter(it => { const d = (it.data || [])[0] || {}; const t = (d.title || '') + ' ' + (d.description || '').slice(0, 300); return !NASA_JUNK.test(d.title || '') && (!mustRx || mustRx.test(t)); });
+    }
     const out = [];
-    for (const it of items.slice(0, type === 'video' ? 4 : 6)) {
+    for (const it of items.slice(0, 5)) {
       const d = (it.data || [])[0] || {}; if (!d.nasa_id) continue;
       let files = [];
       try { files = (((await fetch(`https://images-api.nasa.gov/asset/${encodeURIComponent(d.nasa_id)}`, { signal: AbortSignal.timeout(8000) }).then(x => x.json())).collection || {}).items || []).map(x => x.href); } catch (e) { continue; }
       const pickF = res => res.map(rx => files.find(f => rx.test(f))).find(Boolean);
-      const src = type === 'video' ? pickF([/~mobile\.mp4$/i, /~medium\.mp4$/i, /~small\.mp4$/i, /\.mp4$/i]) : pickF([/~large\.jpe?g$/i, /~medium\.jpe?g$/i, /~orig\.jpe?g$/i, /\.jpe?g$/i]);
+      const src = type === 'video' ? pickF([/~mobile\.mp4$/i, /~medium\.mp4$/i, /~small\.mp4$/i, /~orig\.mp4$/i, /\.mp4$/i]) : pickF([/~large\.jpe?g$/i, /~medium\.jpe?g$/i, /~orig\.jpe?g$/i, /\.jpe?g$/i, /~large\.png$/i]);
       if (!src) continue;
-      out.push({ id: d.nasa_id, title: d.title, description: String(d.description || '').replace(/<[^>]+>/g, '').slice(0, 400), src: src.replace(/^http:/, 'https:'), poster: type === 'video' ? pickF([/~thumb\.jpe?g$/i, /\.jpe?g$/i]) || '' : '', credit: d.center ? 'NASA ' + d.center : 'NASA' });
+      out.push({ id: d.nasa_id, title: d.title, description: String(d.description || '').replace(/<[^>]+>/g, '').slice(0, 400), src: src.replace(/^http:/, 'https:'), poster: type === 'video' ? (pickF([/~thumb\.jpe?g$/i, /~preview\.jpe?g$/i, /\.jpe?g$/i, /\.png$/i]) || '').replace(/^http:/, 'https:') : '', credit: d.center ? 'NASA ' + d.center : 'NASA' });
       if (out.length >= 3) break;
     }
     if (!out.length) throw new Error('nasa none');
@@ -309,8 +317,9 @@ async function publicRoute(env, p, url) {
   }
   if (p === '/api/pub/nasa') {
     const q = (url.searchParams.get('q') || '').trim().slice(0, 80), type = url.searchParams.get('type') === 'video' ? 'video' : 'image';
-    if (q.length < 2) return err(400, 'Bad query');
-    return json(await nasaFind(env, q, type), 200, { 'cache-control': 'public, max-age=86400' });
+    const id = (url.searchParams.get('id') || '').trim().slice(0, 120), must = (url.searchParams.get('must') || '').replace(/[^\w |]/g, '').slice(0, 60);
+    if (q.length < 2 && !id) return err(400, 'Bad query');
+    return json(await nasaFind(env, q, type, id, must), 200, { 'cache-control': 'public, max-age=86400' });
   }
   const tm = p.match(/^\/api\/pub\/tex\/([a-z_]+)$/);
   if (tm && TEX.includes(tm[1])) {

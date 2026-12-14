@@ -37,56 +37,57 @@ export const MOON = { id: 'moon', name: 'The Moon', tex: 'moon', r: 0.3, wiki: '
 
 // Real telescope pictures (NASA image library — searched live, public domain)
 export const DEEP = [
-  { id: 'pillars', name: 'Pillars of Creation', q: 'Pillars of Creation Webb', kind: 'Star nursery',
+  { id: 'pillars', name: 'Pillars of Creation', q: 'Pillars of Creation', nid: 'GSFC_20171208_Archive_e000842', must: 'pillar', kind: 'Star nursery',
     fact: 'These towers of gas and dust are so tall that light takes years to cross them. New stars are being born inside.', ask: 'What do you think is hiding inside the pillars?', answer: 'Baby stars! The glowing red dots at the tips are new stars switching on.' },
-  { id: 'carina', name: 'Cosmic Cliffs', q: 'Carina Nebula Webb cosmic cliffs', kind: 'Star nursery',
+  { id: 'carina', name: 'Cosmic Cliffs', q: 'Carina Nebula Webb cosmic cliffs', must: 'carina', kind: 'Star nursery',
     fact: 'Webb’s first pictures in 2022 showed these glowing “mountains” of gas in the Carina Nebula.', ask: 'Do they look like mountains to you?', answer: 'They are not mountains — they are clouds of gas lit up by hot young stars.' },
-  { id: 'crab', name: 'Crab Nebula', q: 'Crab Nebula', kind: 'Supernova remnant',
+  { id: 'crab', name: 'Crab Nebula', q: 'Crab Nebula', must: 'crab', kind: 'Supernova remnant',
     fact: 'This is what is left of a star that exploded. People in China saw the explosion in the year 1054.', ask: 'What is spinning in the middle of the Crab Nebula?', answer: 'A neutron star — a tiny dead star that spins about 30 times every second.' },
-  { id: 'ring', name: 'Southern Ring Nebula', q: 'Southern Ring Nebula Webb', kind: 'Dying star',
+  { id: 'ring', name: 'Southern Ring Nebula', q: 'Southern Ring Nebula', nid: 'southern_ring_nebula', must: 'ring nebula', kind: 'Dying star',
     fact: 'A star like our Sun puffed off its outer layers here, making a glowing bubble.', ask: 'Will our Sun do this one day?', answer: 'Yes — in about 5 billion years it will puff away its layers like this and become a white dwarf.' },
-  { id: 'm87', name: 'First picture of a black hole', q: 'M87 black hole Event Horizon Telescope', kind: 'Black hole',
+  { id: 'm87', name: 'First picture of a black hole', wiki: 'Black hole', kind: 'Black hole',
     fact: 'In 2019 scientists showed the first ever picture of a black hole, in a galaxy called M87. The dark middle is its shadow.', ask: 'How do you take a picture of something that gives off no light?', answer: 'You photograph the glowing hot gas around it — the black hole makes a dark shadow in the middle.' },
-  { id: 'andromeda', name: 'Andromeda Galaxy', q: 'Andromeda galaxy', kind: 'Galaxy',
+  { id: 'andromeda', name: 'Andromeda Galaxy', q: 'Andromeda galaxy', must: 'andromeda', kind: 'Galaxy',
     fact: 'Andromeda is our nearest big galaxy neighbour, with hundreds of billions of stars. On a very dark night you can see it without a telescope.', ask: 'How long does Andromeda’s light take to reach us?', answer: 'About 2.5 million years! You are seeing it as it was before there were any people.' },
-  { id: 'deepfield', name: 'Webb’s Deep Field', q: 'Webb first deep field SMACS 0723', kind: 'Galaxies',
+  { id: 'deepfield', name: 'Webb’s Deep Field', q: 'SMACS 0723', nid: 'webb_first_deep_field', must: 'deep field|smacs', kind: 'Galaxies',
     fact: 'Almost every dot and smudge in this picture is a whole galaxy, full of billions of stars.', ask: 'How many galaxies do you think there are in the universe?', answer: 'Scientists think there are hundreds of billions — maybe even more!' },
-  { id: 'jupiterjuno', name: 'Jupiter’s storms', q: 'Jupiter Juno JunoCam', kind: 'Planet',
+  { id: 'jupiterjuno', name: 'Jupiter’s storms', q: 'Jupiter Juno JunoCam', must: 'jupiter', kind: 'Planet',
     fact: 'NASA’s Juno spacecraft flies close to Jupiter and photographs its swirling storms.', ask: 'What are the swirls made of?', answer: 'Clouds of gas whizzing round in giant storms — some are bigger than Earth.' },
-  { id: 'earthrise', name: 'Earthrise', q: 'Earthrise Apollo 8', kind: 'Our home',
+  { id: 'earthrise', name: 'Earthrise', q: 'Earthrise', nid: 'as08-14-2383', must: 'earth', kind: 'Our home',
     fact: 'Astronauts on Apollo 8 took this photo of Earth rising over the Moon on Christmas Eve 1968.', ask: 'How would Earth look if you stood on the Moon?', answer: 'Like a big blue-and-white marble hanging in a black sky.' },
 ];
 
 // NASA videos (searched live; the newest NASA clip that matches is shown)
 export const VIDEOS = [
-  { id: 'bhviz', name: 'Flying round a black hole', q: 'black hole visualization Goddard' },
-  { id: 'webb', name: 'The Webb telescope unfolds', q: 'James Webb Space Telescope deployment animation' },
-  { id: 'percy', name: 'Landing on Mars', q: 'Perseverance rover landing' },
-  { id: 'artemis', name: 'Rocket launch to the Moon', q: 'Artemis I launch' },
-  { id: 'sun', name: 'Our busy Sun', q: 'Solar Dynamics Observatory sun' },
-  { id: 'supernova', name: 'A star explodes', q: 'supernova animation' },
+  { id: 'bhviz', name: 'Two giant black holes', q: 'black hole simulation', nid: 'GSFC_20181002_SMBH_m13043_Simulation', must: 'black hole' },
+  { id: 'webb', name: 'Webb telescope: launch and unfold', q: 'Webb Telescope Launch and Deploy', nid: '1511201_JWST_L-D_Apvd_Final', must: 'webb' },
+  { id: 'percy', name: 'Landing on Mars', q: 'Perseverance rover landing', must: 'perseverance' },
+  { id: 'artemis', name: 'Rocket launch to the Moon', q: 'Artemis I launch', must: 'artemis' },
+  { id: 'sun', name: 'Our busy Sun', q: 'SDO sun', must: 'sun|solar|SDO' },
+  { id: 'supernova', name: 'A star explodes', q: 'supernova', nid: 'GSFC_20100126_Nova_m10547_SuperNova', must: 'supernova' },
+  { id: 'saturnstorm', name: 'A giant storm on Saturn', q: 'Saturn storm', nid: 'GSFC_20121025_Saturn_m11038_Storm', must: 'saturn' },
 ];
 
 // ---------------- Films (narrated slideshows of real pictures, like a short documentary) ----------------
 // src: { nasa: query } | { wiki: title, prefer: 'art' } | { art: kind } (drawn animation)
 export const FILMS = {
   star: { world: 'space', title: 'The life of a star', scenes: [
-    { src: { nasa: 'Orion Nebula' }, text: 'Every star begins inside a giant cloud of gas and dust, called a nebula. This one is the Orion Nebula.' },
+    { src: { nasa: 'Orion Nebula', id: 'PIA01322', must: 'orion' }, text: 'Every star begins inside a giant cloud of gas and dust, called a nebula. This one is the Orion Nebula.' },
     { src: { art: 'collapse' }, text: 'Gravity pulls the gas together, tighter and tighter, until it gets so hot in the middle that it starts to shine. A star is born!' },
-    { src: { nasa: 'Solar Dynamics Observatory sun' }, text: 'Stars like our Sun shine for about ten billion years, squeezing hydrogen into helium.' },
+    { src: { nasa: 'Solar Dynamics Observatory sun', must: 'sun|solar' }, text: 'Stars like our Sun shine for about ten billion years, squeezing hydrogen into helium.' },
     { src: { wiki: 'Betelgeuse' }, text: 'Giant stars live fast. When they run low on fuel they swell into red supergiants, like Betelgeuse.' },
-    { src: { nasa: 'Crab Nebula' }, text: 'Then — BOOM! A supernova. The explosion scatters new elements into space. The iron in your blood was made inside stars.' },
+    { src: { nasa: 'Crab Nebula', must: 'crab' }, text: 'Then — BOOM! A supernova. The explosion scatters new elements into space. The iron in your blood was made inside stars.' },
     { src: { art: 'blackhole' }, text: 'The crushed core can become a neutron star, or, for the very biggest stars, a black hole, where not even light can escape.' },
-    { src: { nasa: 'M87 black hole Event Horizon Telescope' }, text: 'In 2019, scientists took the first picture of a real black hole. Maybe one day you will discover something new up there.' },
+    { src: { wiki: 'Black hole' }, text: 'In 2019, scientists took the first picture of a real black hole. Maybe one day you will discover something new up there.' },
   ] },
   journey: { world: 'space', title: 'A journey to the edge of the universe', scenes: [
-    { src: { nasa: 'Earthrise Apollo 8' }, text: 'We start at home. This is Earth, seen from the Moon.' },
-    { src: { nasa: 'Mars Perseverance panorama' }, text: 'Next stop, Mars — the red planet, where robot rovers are exploring right now.' },
-    { src: { nasa: 'Jupiter Juno JunoCam' }, text: 'Past the asteroids to Jupiter, the giant, with storms bigger than our whole planet.' },
-    { src: { nasa: 'Saturn Cassini rings' }, text: 'Saturn, with its rings of ice and rock.' },
-    { src: { nasa: 'Milky Way galaxy' }, text: 'Our Sun is just one star among at least a hundred billion in the Milky Way galaxy.' },
-    { src: { nasa: 'Andromeda galaxy' }, text: 'Our neighbour, the Andromeda galaxy. Its light took two and a half million years to get here.' },
-    { src: { nasa: 'Webb first deep field SMACS 0723' }, text: 'And here, almost every speck of light is a whole galaxy. The universe is bigger than anyone can imagine.' },
+    { src: { nasa: 'Earthrise', id: 'as08-14-2383', must: 'earth' }, text: 'We start at home. This is Earth, seen from the Moon.' },
+    { src: { nasa: 'Mars Perseverance panorama', must: 'panorama' }, text: 'Next stop, Mars — the red planet, where robot rovers are exploring right now.' },
+    { src: { nasa: 'Jupiter Juno JunoCam', must: 'jupiter' }, text: 'Past the asteroids to Jupiter, the giant, with storms bigger than our whole planet.' },
+    { src: { nasa: 'Greatest Saturn Portrait', must: 'saturn' }, text: 'Saturn, with its rings of ice and rock.' },
+    { src: { nasa: 'Milky Way center', id: 'PIA03653', must: 'milky way' }, text: 'Our Sun is just one star among at least a hundred billion in the Milky Way galaxy.' },
+    { src: { nasa: 'Andromeda galaxy', must: 'andromeda' }, text: 'Our neighbour, the Andromeda galaxy. Its light took two and a half million years to get here.' },
+    { src: { nasa: 'SMACS 0723', id: 'webb_first_deep_field', must: 'deep field|smacs' }, text: 'And here, almost every speck of light is a whole galaxy. The universe is bigger than anyone can imagine.' },
   ] },
   dawn: { world: 'dino', title: 'The dawn of the dinosaurs', scenes: [
     { src: { wiki: 'Permian–Triassic extinction event' }, text: '252 million years ago, giant volcanoes erupted and most living things died out. It is called the Great Dying.' },

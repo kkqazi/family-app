@@ -113,12 +113,18 @@ function Deep({ go }) {
     <p className="ex-credit">Pictures from NASA’s image library (public domain), found fresh from NASA.</p>
   </>;
 }
+const deepSpec = d => d.wiki ? null : { q: d.q, id: d.nid, must: d.must };
+function useDeep(d) {   // a telescope picture from NASA, or from Wikipedia (the black hole image is not in NASA's library)
+  const n = useNasa(deepSpec(d), 'image'), w = useWiki(d.wiki);
+  if (d.wiki) { const p = wikiPic(w.data); return { data: p ? [{ src: p.src, title: d.name, credit: 'Event Horizon Telescope / Wikimedia Commons' }] : null, err: w.err }; }
+  return n;
+}
 function PicCard({ d, onClick }) {
-  const { data, err } = useNasa(d.q, 'image'); const it = data && data[0];
+  const { data, err } = useDeep(d); const it = data && data[0];
   return <button className="pic" onClick={onClick}>{it ? <img src={it.src} alt="" loading="lazy" /> : <span className="pic-wait">{err ? 'Picture unavailable' : ''}</span>}<span className="pic-l"><small>{d.kind}</small><b>{d.name}</b></span></button>;
 }
 function PicView({ item }) {
-  const { data } = useNasa(item.q, 'image'); const [k, setK] = useState(0); const [rev, setRev] = useState(false);
+  const { data } = useDeep(item); const [k, setK] = useState(0); const [rev, setRev] = useState(false);
   const it = data && data[k];
   useEffect(() => { say(item.name + '. ' + item.fact); markSeen('pic:' + item.id); }, []);
   return <div className="pv">
@@ -144,7 +150,7 @@ function Videos() {
   </>;
 }
 function VidCard({ v, onOpen }) {
-  const { data, err } = useNasa(v.q, 'video'); const it = data && data[0];
+  const { data, err } = useNasa({ q: v.q, id: v.nid, must: v.must }, 'video'); const it = data && data[0];
   return <button className="vid" disabled={!it} onClick={() => it && onOpen(it)}>{it && it.poster ? <img src={it.poster} alt="" loading="lazy" /> : <span className="pic-wait">{err ? 'Not available right now' : 'Loading…'}</span>}<span className="vid-play">▶</span><b>{v.name}</b>{it && <small>{it.title}</small>}</button>;
 }
 
