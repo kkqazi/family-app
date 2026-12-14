@@ -263,7 +263,7 @@ const TEX = ['sun', 'mercury', 'venus_atmosphere', 'earth_daymap', 'earth_clouds
 const WIKI_UA = { 'user-agent': 'QaziFamilyApp/1.0 (private family learning app)', accept: 'application/json' };
 const fixUrl = u => !u ? '' : u.startsWith('//') ? 'https:' + u : u;
 async function wikiInfo(env, title) {
-  const key = 'pub/wiki4/' + title.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.json';
+  const key = 'pub/wiki5/' + title.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.json';
   const o = await env.BUCKET.get(key);
   if (o) { const v = await o.json(); const age = Date.now() - (+(o.customMetadata || {}).at || 0); if (age < (v.partial ? 3600000 : 30 * 86400000)) return v; }
   const v = await (async () => {
@@ -278,7 +278,7 @@ async function wikiInfo(env, title) {
       if (!ml) partial = true;
       const imgs = ((ml && ml.items) || []).filter(x => x.type === 'image' && x.srcset && x.srcset.length && !/\.svg$/i.test(x.title || ''));
       const BAD = /skelet|skull|mount|cast\b|bone|holotype|specimen|diagram|size|vertebra|excavat|outdated|jaw|tooth|teeth|fossil|map|cladogram|footprint|track|egg|femur|humerus|museum|exhibit|replica|statue|sculpture|model|\b1[89]\d\d\b/i;
-      const score = x => { const t = x.title + ' ' + ((x.caption && x.caption.text) || ''); let v = 0; if (/life restoration|life reconstruction|restoration of|life appearance/i.test(t)) v += 6; else if (/restoration|reconstruction|depiction|illustration/i.test(t)) v += 3; if (BAD.test(t)) v -= 10; if (/juvenile|speculative|outline/i.test(t)) v -= 4; return v; };
+      const score = x => { const t = x.title + ' ' + ((x.caption && x.caption.text) || ''); let v = 0; if (/life restoration|life reconstruction|restoration of|life appearance/i.test(t)) v += 6; else if (/restoration|reconstruction|depiction|illustration/i.test(t)) v += 3; if (BAD.test(t)) v -= 10; if (/juvenile|speculative|outline/i.test(t)) v -= 4; if (/tails?\b|comparison|compared|versus|\bvs\b|phylogen|evolution of/i.test(t)) v -= 10; return v; };
       const ranked = imgs.map(x => [score(x), x]).filter(z => z[0] > 0).sort((p1, p2) => p2[0] - p1[0]);
       const pick = ranked.length ? ranked[0][1] : null;
       const best = x => fixUrl((x.srcset.find(z => z.scale === '2x') || x.srcset[x.srcset.length - 1]).src);
