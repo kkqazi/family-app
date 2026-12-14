@@ -231,3 +231,13 @@ svg{flex:0 0 auto}
 .vp-row{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid #EDF0F5}.vp-row:first-child{border-top:0}.vp-row.on{background:#E3F0EE}
 .vp-row .left{text-align:left}.vp .muted,.vp .sm{color:#5B6878;font-size:13.5px}.vp .pill{font-size:12px;font-weight:700;color:#0E5E59}
 .vp .l{display:block;font-weight:600;font-size:14px}.vp .btn{height:38px;padding:0 14px;border-radius:19px;background:#E3E7F0;font-weight:600}
+/* show the whole animal: paintings are wide and on white */
+.dcard{aspect-ratio:auto;display:flex;flex-direction:column}
+.dcard img,.dcard .pic-wait{position:static;width:100%;aspect-ratio:4/3;object-fit:contain;background:#F3EEE4;display:block}
+.dcard .pic-wait{position:relative}
+.dcard-l{position:static;padding:10px 12px 12px;background:none}
+.dino-art img{object-fit:contain;object-position:right center;background:#EDE6D8;opacity:1}
+.portal.dino::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,12,6,0) 40%,rgba(20,12,6,.85) 85%)}
+.portal.dino b,.portal.dino>span{z-index:1}
+.dp-img img{object-fit:contain;background:#F3EEE4;max-height:60vh}
+.sizelab img{object-fit:contain;background:#F3EEE4}
