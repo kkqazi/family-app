@@ -293,19 +293,21 @@ async function wikiInfo(env, title) {
   return v;
 }
 async function wikiCard(env, title, q) {
-  const key = 'pub/card1/' + (title + '|' + q).toLowerCase().replace(/[^a-z0-9|]+/g, '_').slice(0, 180) + '.json';
+  const key = 'pub/card2/' + (title + '|' + q).toLowerCase().replace(/[^a-z0-9|]+/g, '_').slice(0, 180) + '.json';
   const o = await env.BUCKET.get(key);
-  if (o) { const v = await o.json(); if (Date.now() - (+(o.customMetadata || {}).at || 0) < (v.miss ? 86400000 : 30 * 86400000)) return v; }
-  const sum = (host, t) => fetch(`https://${host}/api/rest_v1/page/summary/${encodeURIComponent(t.replace(/ /g, '_'))}`, { headers: WIKI_UA, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (o) { const v = await o.json(); if (Date.now() - (+(o.customMetadata || {}).at || 0) < (v.miss ? 3 * 86400000 : 30 * 86400000)) return v; }
+  // Wikipedia rate-limits busy servers: retry, and never store a failure as "no page"
+  const get = async u => { for (let k = 0; k < 3; k++) { const r = await fetch(u, { headers: WIKI_UA, signal: AbortSignal.timeout(8000) }).catch(() => null); if (r && r.ok) return r.json(); if (r && r.status === 404) return null; await new Promise(z => setTimeout(z, 600 * (k + 1))); } throw new Error('wiki busy'); };
+  const sum = (host, t) => get(`https://${host}/api/rest_v1/page/summary/${encodeURIComponent(t.replace(/ /g, '_'))}`);
   const ok = s => s && s.type !== 'disambiguation' && s.extract;
-  const search = (host, text) => fetch(`https://${host}/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch=${encodeURIComponent(text)}`, { headers: WIKI_UA, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).then(j => j && j.query && j.query.search[0] && j.query.search[0].title).catch(() => null);
+  const search = async (host, text) => { const j = await get(`https://${host}/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch=${encodeURIComponent(text)}`); return j && j.query && j.query.search[0] && j.query.search[0].title; };
   let en = await sum('en.wikipedia.org', title);
   if (!ok(en) && q) { const f = await search('en.wikipedia.org', q); en = f ? await sum('en.wikipedia.org', f) : null; }
-  let simple = await sum('simple.wikipedia.org', en && ok(en) ? en.title : title);
+  let simple = await sum('simple.wikipedia.org', ok(en) ? en.title : title).catch(() => null);
   if (!ok(simple)) simple = null;
   const pick = s => s && { title: s.title, extract: s.extract, page: s.content_urls && s.content_urls.desktop && s.content_urls.desktop.page };
   const img = s => s && s.originalimage ? fixUrl(s.originalimage.width > 1600 && s.thumbnail && /\/thumb\//.test(s.thumbnail.source) ? s.thumbnail.source.replace(/\/\d+px-/, '/1280px-') : s.originalimage.source) : '';
-  const v = ok(en) || simple ? { simple: pick(simple), en: ok(en) ? pick(en) : null, img: img(ok(en) ? en : null) || img(simple) } : { miss: true };
+  const v = ok(en) || simple ? { simple: pick(simple), en: ok(en) ? pick(en) : null, img: img(ok(en) ? en : null) || img(simple) } : { miss: true, partial: true };
   await env.BUCKET.put(key, JSON.stringify(v), { customMetadata: { at: String(Date.now()) } });
   return v;
 }
@@ -343,7 +345,7 @@ async function publicRoute(env, p, url) {
   }
   if (p === '/api/pub/card') {   // encyclopedia card: Simple English Wikipedia first (written for children), then English; search if the title is not a page
     const t = (url.searchParams.get('t') || '').trim(), q = (url.searchParams.get('q') || '').trim().slice(0, 80);
-    if (!/^[\p{L}0-9 _()'’ʻ,.+\-–−*]{2,80}$/u.test(t)) return err(400, 'Bad title');
+    if (!/^[\p{L}0-9 _()'’ʻ,.+\/\-–−*]{2,80}$/u.test(t)) return err(400, 'Bad title');
     return json(await wikiCard(env, t, q), 200, { 'cache-control': 'public, max-age=86400' });
   }
   if (p === '/api/pub/nasa') {

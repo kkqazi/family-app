@@ -6,7 +6,7 @@ import { Search, Volume2, ChevronLeft, ChevronRight, ExternalLink } from 'lucide
 
 /* Space encyclopedia: every object Eli asked for, on shelves, with a live picture and a children's
  * encyclopedia entry (Simple English Wikipedia) for each. */
-const cardUrl = it => '/api/pub/card?t=' + encodeURIComponent(it[2] || it[0]) + (it[3] ? '&q=' + encodeURIComponent(it[3]) : '');
+const cardUrl = it => '/api/pub/card?t=' + encodeURIComponent(it[2] || it[0]) + '&q=' + encodeURIComponent(it[3] || it[0].replace(/’/g, "'"));
 export const atlasLine = it => `${it[0]}. ${it[1]}`;
 
 export default function Atlas({ go, open }) {
@@ -44,6 +44,7 @@ function AtlasCard({ shelf, k, go }) {
         {text.page && <a className="at-src" href={text.page} target="_blank" rel="noreferrer">Wikipedia <ExternalLink /></a>}
       </div>}
       {data && data.miss && <p className="muted-l">The encyclopedia doesn’t have a page for this one yet.</p>}
+      {err && <p className="muted-l">The encyclopedia is busy right now. Come back to this one in a minute.</p>}
       <div className="at-nav">
         <button className="ex-btn sm" disabled={!k} onClick={() => jump(k - 1)}><ChevronLeft /> {k ? shelf.items[k - 1][0] : ''}</button>
         <button className="ex-btn sm" disabled={k >= shelf.items.length - 1} onClick={() => jump(k + 1)}>{k < shelf.items.length - 1 ? shelf.items[k + 1][0] : ''} <ChevronRight /></button>
