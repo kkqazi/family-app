@@ -68,3 +68,15 @@ export function useStars() {
   useEffect(() => { const f = () => setS(passport().stars); window.addEventListener('explore:stars', f); return () => window.removeEventListener('explore:stars', f); }, []);
   return s;
 }
+
+// The narrator: off unless the family turns it on (the device voices can sound robotic).
+// Speaker buttons always read aloud when tapped.
+import { say as speak } from '../kids/kit.jsx';
+export const narrating = () => localStorage.getItem('ex_narrate') === '1';
+export function setNarrating(on) { localStorage.setItem('ex_narrate', on ? '1' : '0'); window.dispatchEvent(new Event('explore:narrate')); }
+export function auto(text, rate, onEnd) { if (narrating()) speak(text, rate, onEnd); }
+export function useNarrating() {
+  const [on, setOn] = useState(narrating());
+  useEffect(() => { const f = () => setOn(narrating()); window.addEventListener('explore:narrate', f); return () => window.removeEventListener('explore:narrate', f); }, []);
+  return on;
+}

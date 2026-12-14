@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CHATS, GRAV, DINOS, IMG } from './data.js';
-import { addStars } from './media.js';
+import { addStars, auto } from './media.js';
 import { say, hush, chime, shuffle } from '../kids/kit.jsx';
 import { Volume2, RotateCcw, Sparkles } from 'lucide-react';
 
@@ -16,7 +16,7 @@ export function ChatQuiz({ world, n = 10 }) {
   const deck = useMemo(() => { const b = shuffle(C.bank); const qs = b.filter(x => !x.think).slice(0, n - 3), th = b.filter(x => x.think).slice(0, 3); const out = []; qs.forEach((q, k) => { out.push(q); if (k % 3 === 2 && th.length) out.push(th.shift()); }); return out.concat(th).slice(0, n).map(q => q.o ? (() => { const ord = shuffle(q.o.map((_, k) => k)); return { ...q, o: ord.map(k => q.o[k]), a: ord.indexOf(q.a) }; })() : q); }, [world, n]);
   const [msgs, setMsgs] = useState([]); const [i, setI] = useState(-1); const [typing, setTyping] = useState(false); const [right, setRight] = useState(0); const [waiting, setWaiting] = useState(false);
   const end = useRef(null);
-  const guideSay = (text, then) => { setTyping(true); setTimeout(() => { setTyping(false); setMsgs(m => m.concat({ from: 'g', text })); say(text); then && setTimeout(then, 250); }, 700 + Math.min(1400, text.length * 12)); };
+  const guideSay = (text, then) => { setTyping(true); setTimeout(() => { setTyping(false); setMsgs(m => m.concat({ from: 'g', text })); auto(text); then && setTimeout(then, 250); }, 700 + Math.min(1400, text.length * 12)); };
   useEffect(() => { guideSay(C.intro, () => setI(0)); return () => hush(); }, []);
   useEffect(() => { if (i < 0) return; if (i >= deck.length) { const s = right >= deck.filter(q => q.o).length * 0.8 ? 3 : 2; addStars(s); guideSay(`That was brilliant, Eli! You got ${right} riddles right and shared ${deck.filter(q => q.think).length} big ideas. You earned ${s} stars!`); return; }
     const q = deck[i]; guideSay(q.think ? 'Big question: ' + q.think : q.q, () => setWaiting(true)); }, [i]);
@@ -46,8 +46,8 @@ export function ChatQuiz({ world, n = 10 }) {
 export function BlackHoleLab() {
   const ref = useRef(null); const st = useRef({ objs: [], mass: 1, eaten: 0 }); const [eaten, setEaten] = useState(0); const [tip, setTip] = useState(0);
   const TIPS = ['Tap anywhere to throw a star towards the black hole.', 'Things far away go round and round — like planets round the Sun.', 'Too close, and gravity stretches things like spaghetti. Scientists really call it “spaghettification”!', 'The dark circle is the event horizon. Once something crosses it, it can never come back.', 'Every time the black hole eats, it gets a little heavier — and its event horizon grows.'];
-  useEffect(() => { say(TIPS[0]); const t = setInterval(() => setTip(x => (x + 1) % TIPS.length), 9000); return () => { clearInterval(t); hush(); }; }, []);
-  useEffect(() => { if (tip) say(TIPS[tip]); }, [tip]);
+  useEffect(() => { auto(TIPS[0]); const t = setInterval(() => setTip(x => (x + 1) % TIPS.length), 9000); return () => { clearInterval(t); hush(); }; }, []);
+  useEffect(() => { if (tip) auto(TIPS[tip]); }, [tip]);
   useEffect(() => {
     const c = ref.current, g = c.getContext('2d'); let raf = 0, t = 0; const S = st.current;
     const fit = () => { const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); c.width = r.width * d; c.height = r.height * d; S.d = d; };
@@ -101,7 +101,7 @@ export function GravityLab() {
   const [w, setW] = useState('Moon'); const [k, setK] = useState(0);
   const g = GRAV.find(x => x[0] === w)[1], h = 30 * 9.81 / g, feel = 16 * g / 9.81;
   const like = h > 150 ? 'higher than a grown-up!' : h > 90 ? 'as high as a kitchen table and more!' : h > 45 ? 'over a big box' : h > 25 ? 'about the same as on Earth' : 'only a tiny hop';
-  useEffect(() => { say(`On ${w === 'Moon' ? 'the Moon' : w}, if you jump as hard as you can, you go about ${Math.round(h)} centimetres high — ${like}`); setK(x => x + 1); }, [w]);
+  useEffect(() => { auto(`On ${w === 'Moon' ? 'the Moon' : w}, if you jump as hard as you can, you go about ${Math.round(h)} centimetres high — ${like}`); setK(x => x + 1); }, [w]);
   const px = Math.min(260, h * 1.1), dur = Math.max(0.6, Math.sqrt(2 * h / 100 / g) * 2 * 1.1);
   return <div className="grav">
     <div className="grav-pick">{GRAV.map(([n]) => <button key={n} className={n === w ? 'on' : ''} onClick={() => setW(n)}>{n}</button>)}</div>
@@ -121,7 +121,7 @@ export function FossilDig() {
   const pick = useMemo(() => { const d = shuffle(DINOS.filter(x => x.len >= 2))[0]; return { d, opts: shuffle([d, ...shuffle(DINOS.filter(x => x.id !== d.id)).slice(0, 2)]) }; }, [round]);
   const pic = IMG[pick.d.wiki] && IMG[pick.d.wiki].fossil;
   const ref = useRef(null); const [clear, setClear] = useState(0); const [ans, setAns] = useState(null);
-  useEffect(() => { setClear(0); setAns(null); say('Dig for the fossil! Rub the sand away with your finger.'); }, [round]);
+  useEffect(() => { setClear(0); setAns(null); auto('Dig for the fossil! Rub the sand away with your finger.'); }, [round]);
   useEffect(() => {
     const c = ref.current; if (!c) return; const g = c.getContext('2d');
     const r = c.getBoundingClientRect(); c.width = r.width; c.height = r.height;
@@ -135,7 +135,7 @@ export function FossilDig() {
     c.addEventListener('pointerdown', dn); c.addEventListener('pointermove', mv); c.addEventListener('pointerup', up);
     return () => { c.removeEventListener('pointerdown', dn); c.removeEventListener('pointermove', mv); c.removeEventListener('pointerup', up); };
   }, [round, pic]);
-  const guess = d => { if (ans) return; const good = d.id === pick.d.id; chime(good); setAns(d.id); if (good) addStars(2); say(good ? `Yes! It’s ${pick.d.name}. ${pick.d.fact}` : `Not quite — it’s ${pick.d.name}. ${pick.d.fact}`); };
+  const guess = d => { if (ans) return; const good = d.id === pick.d.id; chime(good); setAns(d.id); if (good) addStars(2); auto(good ? `Yes! It’s ${pick.d.name}. ${pick.d.fact}` : `Not quite — it’s ${pick.d.name}. ${pick.d.fact}`); };
   return <div className="dig">
     <div className="dig-pit">{pic ? <img src={pic} alt="" /> : <div className="dig-wait">Finding a fossil…</div>}<canvas ref={ref} className={'dig-sand' + (ans ? ' gone' : '')} /></div>
     <div className="dig-bar"><div className="dig-prog"><span style={{ width: Math.min(100, clear * 160) + '%' }} /></div></div>

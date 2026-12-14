@@ -241,3 +241,23 @@ svg{flex:0 0 auto}
 .portal.dino b,.portal.dino>span{z-index:1}
 .dp-img img{object-fit:contain;background:#F3EEE4;max-height:60vh}
 .sizelab img{object-fit:contain;background:#F3EEE4}
+/* Biggest stars */
+.ss{position:fixed;inset:0;background:#03040b}
+.ss-canvas{position:absolute;inset:0;width:100%;height:100%}
+.ss-card{position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 66px);padding:14px 16px;border-radius:20px;background:rgba(8,12,34,.78);border:1px solid rgba(255,255,255,.14);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);z-index:3}
+@media(min-width:760px){.ss-card{right:auto;width:420px}}
+.ss-card h2{margin:2px 0 0;font-size:26px;font-weight:700}.ss-kind{color:#AFC2FF;font-weight:600;font-size:13px}
+.ss-card p{margin:8px 0 0;font-size:16.5px;line-height:1.45}
+.ss-stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ss-stats div{background:rgba(255,255,255,.07);border-radius:12px;padding:8px 10px;flex:1 1 120px}
+.ss-stats b{display:block;font-size:19px;font-weight:700;color:#FFD58A}.ss-stats span{font-size:12.5px;color:var(--mute)}
+.ss-track{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 70px);display:flex;gap:6px;overflow-x:auto;padding:0 12px;scrollbar-width:none;z-index:3}
+.ss-track::-webkit-scrollbar{display:none}
+.ss-track button{flex:0 0 auto;display:flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:19px;background:rgba(10,14,40,.75);border:1px solid rgba(255,255,255,.14);font-size:13.5px;font-weight:600;white-space:nowrap}
+.ss-track button.on{background:#EEF1FF;color:#0B1230}.ss-track button.past{opacity:.75}
+.ss-track .dot{width:10px;height:10px;border-radius:50%}
+.ss-nav{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;justify-content:center;gap:10px;z-index:3}
+.ss-nav .ex-btn{margin:0}.ss-nav svg{width:20px;height:20px}
+.ex-icon.on{background:rgba(127,162,255,.25);color:#DCE4FF}
+.vp-note{font-size:14.5px;line-height:1.5;color:#33414F;margin:10px 0}
+.vp-toggle{height:44px;padding:0 18px;border-radius:22px;background:#14212B;color:#fff;font-weight:650;margin-bottom:6px}

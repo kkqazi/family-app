@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useSrc } from './media.js';
+import { useSrc, auto } from './media.js';
 import { say, hush } from '../kids/kit.jsx';
 import { Play, Pause, SkipBack, SkipForward, X, Captions } from 'lucide-react';
 
@@ -63,7 +63,7 @@ export default function Film({ film, onClose, onDone }) {
     let done = false; const started = Date.now(), minMs = Math.max(4500, sc.text.split(' ').length * 300);
     // move on when the narrator finishes — but never faster than the words can be read
     const next = () => { if (done) return; done = true; clearTimeout(timer.current); const wait = Math.max(900, minMs - (Date.now() - started)); timer.current = setTimeout(() => { if (i + 1 < film.scenes.length) setI(i + 1); else { setPlay(false); onDone && onDone(); } }, wait); };
-    say(sc.text, undefined, next);
+    auto(sc.text, undefined, next);
     const fallback = setTimeout(next, Math.max(6000, sc.text.split(' ').length * 520));   // devices without speech
     return () => { done = true; clearTimeout(fallback); clearTimeout(timer.current); };
   }, [i, play]);

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { PLANETS, MOON } from './data.js';
-import { tex, markSeen } from './media.js';
+import { tex, markSeen, auto } from './media.js';
 import { say, hush } from '../kids/kit.jsx';
 import { Volume2, X, Pause, Play } from 'lucide-react';
 
@@ -107,7 +107,7 @@ export default function Solar3D() {
     return () => { cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', vis); ctl.dispose(); renderer.dispose(); el.innerHTML = ''; hush(); };
   }, []);
 
-  useEffect(() => { if (sel) say(sel.name + '. ' + sel.facts[0]); }, [sel && sel.id]);
+  useEffect(() => { if (sel) auto(sel.name + '. ' + sel.facts[0]); }, [sel && sel.id]);
   useEffect(() => { api.current.setSpeed && api.current.setSpeed(paused ? 0 : 1); }, [paused]);
 
   if (fail) return <div className="ex-empty">This device can’t show 3D. Try the telescope pictures instead.</div>;

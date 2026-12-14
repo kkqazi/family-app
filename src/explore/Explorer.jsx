@@ -1,12 +1,13 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { DEEP, VIDEOS, FILMS, ERAS, DINOS, NOT_DINOS, IMG } from './data.js';
-import { useWiki, useNasa, wikiPic, dinoPic, tex, markSeen, useStars } from './media.js';
+import { useWiki, useNasa, wikiPic, dinoPic, tex, markSeen, useStars, auto, useNarrating, setNarrating } from './media.js';
 import Film from './Film.jsx';
 import { ChatQuiz, Guide, BlackHoleLab, GravityLab, FossilDig } from './Play.jsx';
 import { say, hush, VoicePicker } from '../kids/kit.jsx';
-import { ChevronLeft, Star, Volume2, Orbit, Telescope, Clapperboard, Video, Atom, Rocket, MessageCircle, Hourglass, Bone, Ruler, HelpCircle, Settings2, X, Home } from 'lucide-react';
+import { ChevronLeft, Star, Volume2, VolumeX, Sun as SunIcon, Orbit, Telescope, Clapperboard, Video, Atom, Rocket, MessageCircle, Hourglass, Bone, Ruler, HelpCircle, Settings2, X, Home } from 'lucide-react';
 
 const Solar3D = lazy(() => import('./Solar3D.jsx'));   // three.js only loads when needed
+import StarSizes from './StarSizes.jsx';
 
 export default function Explorer() {
   const [nav, setNav] = useState(() => { try { return JSON.parse(sessionStorage.getItem('ex_nav')) || [{ v: 'home' }]; } catch (e) { return [{ v: 'home' }]; } });
@@ -15,14 +16,15 @@ export default function Explorer() {
   const back = () => { hush(); setNav(n => n.length > 1 ? n.slice(0, -1) : n); };
   useEffect(() => { sessionStorage.setItem('ex_nav', JSON.stringify(nav)); }, [nav]);
   useEffect(() => { const f = () => back(); window.addEventListener('ex:back', f); return () => window.removeEventListener('ex:back', f); }, []);
-  const stars = useStars();
+  const stars = useStars(); const narr = useNarrating();
   const world = cur.world || (cur.v.startsWith('dino') || ['era', 'dig', 'size'].includes(cur.v) ? 'dino' : cur.v === 'home' ? 'home' : 'space');
   const [settings, setSettings] = useState(false);
   if (cur.v === 'film') return <Film film={FILMS[cur.id]} onClose={back} onDone={() => markSeen('film:' + cur.id)} />;
-  return <div className={'ex w-' + world + (cur.v === 'solar' || cur.v === 'bh' ? ' full' : '')}>
+  return <div className={'ex w-' + world + (cur.v === 'solar' || cur.v === 'bh' || cur.v === 'stars' ? ' full' : '')}>
     <header className="ex-top">
       {nav.length > 1 ? <button className="ex-back" onClick={back}><ChevronLeft /> Back</button> : <a className="ex-back" href="/"><Home /> Family</a>}
       <span className="grow" />
+      <button className={'ex-icon' + (narr ? ' on' : '')} onClick={() => { hush(); setNarrating(!narr); }} aria-label={narr ? 'Narrator on — tap to turn off' : 'Narrator off — tap to turn on'}>{narr ? <Volume2 /> : <VolumeX />}</button>
       <span className="ex-stars"><Star /> {stars}</span>
       <button className="ex-icon" onClick={() => setSettings(true)} aria-label="Grown-up settings"><Settings2 /></button>
     </header>
@@ -31,6 +33,7 @@ export default function Explorer() {
       {cur.v === 'space' && <SpaceHub go={go} />}
       {cur.v === 'dino' && <DinoHub go={go} />}
       {cur.v === 'solar' && <Suspense fallback={<div className="ex-empty">Loading the solar system…</div>}><Solar3D /></Suspense>}
+      {cur.v === 'stars' && <StarSizes />}
       {cur.v === 'deep' && <Deep go={go} />}
       {cur.v === 'pic' && <PicView item={DEEP.find(d => d.id === cur.id)} />}
       {cur.v === 'videos' && <Videos />}
@@ -44,14 +47,17 @@ export default function Explorer() {
       {cur.v === 'size' && <SizeLab />}
       {cur.v === 'notdino' && <NotDinos />}
     </main>
-    {settings && <div className="ex-sheet" onClick={e => e.target === e.currentTarget && setSettings(false)}><div className="ex-sheet-in"><div className="row-h"><h2>Read-aloud voice</h2><button className="ex-x" onClick={() => setSettings(false)} aria-label="Close"><X /></button></div><VoicePicker /></div></div>}
+    {settings && <div className="ex-sheet" onClick={e => e.target === e.currentTarget && setSettings(false)}><div className="ex-sheet-in"><div className="row-h"><h2>Narrator</h2><button className="ex-x" onClick={() => setSettings(false)} aria-label="Close"><X /></button></div>
+      <p className="vp-note">The narrator is {narr ? 'on' : 'off'}. When it is off, nothing is read out unless you tap a speaker button. Phone voices can sound robotic: on iPhone and iPad, download an <b>Enhanced</b> or <b>Premium</b> voice (Settings → Accessibility → Read &amp; Speak → Voices → English) for the most natural one.</p>
+      <button className="vp-toggle" onClick={() => setNarrating(!narr)}>{narr ? 'Turn the narrator off' : 'Turn the narrator on'}</button>
+      <VoicePicker /></div></div>}
   </div>;
 }
 
 /* ---------------- Home: two worlds ---------------- */
 function HomeScreen({ go }) {
   const rexPic = dinoPic('Tyrannosaurus', 'art');
-  useEffect(() => { const t = setTimeout(() => say('Hello Commander Eli! Where shall we explore today? Space, or the dinosaurs?'), 500); return () => clearTimeout(t); }, []);
+  useEffect(() => { const t = setTimeout(() => auto('Hello Commander Eli! Where shall we explore today? Space, or the dinosaurs?'), 500); return () => clearTimeout(t); }, []);
   return <div className="home">
     <h1 className="home-h">Where shall we explore, <span>Eli</span>?</h1>
     <div className="portals">
@@ -70,11 +76,12 @@ function HomeScreen({ go }) {
 const Tile = ({ I, title, line, onClick, tone }) => <button className={'tile ' + (tone || '')} onClick={onClick}><span className="tile-i"><I /></span><b>{title}</b><span>{line}</span></button>;
 
 function SpaceHub({ go }) {
-  useEffect(() => { say('Space! Spin the solar system, see real telescope pictures, or chat with Nova.'); }, []);
+  useEffect(() => { auto('Space! Spin the solar system, see real telescope pictures, or chat with Nova.'); }, []);
   return <>
     <h1 className="ex-h1">Space</h1>
     <div className="tiles">
       <Tile I={Orbit} title="Solar system in 3D" line="Spin it, zoom in, tap a planet" onClick={() => go({ v: 'solar' })} tone="hero" />
+      <Tile I={SunIcon} title="Biggest stars" line="From Earth to UY Scuti and beyond — smallest to biggest" onClick={() => go({ v: 'stars' })} tone="hero" />
       <Tile I={Clapperboard} title="Film: The life of a star" line="From a cloud of gas to a black hole" onClick={() => go({ v: 'film', id: 'star' })} />
       <Tile I={Clapperboard} title="Film: To the edge of the universe" line="From Earth to the farthest galaxies" onClick={() => go({ v: 'film', id: 'journey' })} />
       <Tile I={Telescope} title="Telescope pictures" line="Real photos from Webb, Hubble and NASA" onClick={() => go({ v: 'deep' })} />
@@ -87,7 +94,7 @@ function SpaceHub({ go }) {
 }
 
 function DinoHub({ go }) {
-  useEffect(() => { say('Dinosaurs! Travel back in time, watch the films, dig for fossils, or chat with Rex.'); }, []);
+  useEffect(() => { auto('Dinosaurs! Travel back in time, watch the films, dig for fossils, or chat with Rex.'); }, []);
   return <>
     <h1 className="ex-h1">Dinosaurs</h1>
     <div className="timeline-mini">{ERAS.map(e => <button key={e.id} style={{ '--c': e.color, flex: e.from - e.to }} onClick={() => go({ v: 'era', id: e.id })}><b>{e.name}</b><span>{e.from}–{e.to} million years ago</span></button>)}</div>
@@ -126,7 +133,7 @@ function PicCard({ d, onClick }) {
 function PicView({ item }) {
   const { data } = useDeep(item); const [k, setK] = useState(0); const [rev, setRev] = useState(false);
   const it = data && data[k];
-  useEffect(() => { say(item.name + '. ' + item.fact); markSeen('pic:' + item.id); }, []);
+  useEffect(() => { auto(item.name + '. ' + item.fact); markSeen('pic:' + item.id); }, []);
   return <div className="pv">
     <div className="pv-img">{it ? <img src={it.src} alt={it.title} /> : <div className="pic-wait">Loading from NASA…</div>}</div>
     <div className="pv-body">
@@ -158,7 +165,7 @@ function VidCard({ v, onOpen }) {
 function Era({ id, go }) {
   const e = ERAS.find(x => x.id === id), list = DINOS.filter(d => d.era === id);
   const film = { triassic: 'dawn', jurassic: 'giants', cretaceous: 'kings' }[id];
-  useEffect(() => { say(`The ${e.name}, from ${e.from} to ${e.to} million years ago. ${e.land}`); }, [id]);
+  useEffect(() => { auto(`The ${e.name}, from ${e.from} to ${e.to} million years ago. ${e.land}`); }, [id]);
   return <div className="era">
     <div className="era-hero" style={{ '--a': e.sky[0], '--b': e.sky[1] }}><div className="era-sun" /><div className="era-hills" /><div><small>{e.from}–{e.to} million years ago</small><h1>{e.name}</h1></div></div>
     <div className="era-facts">
@@ -187,7 +194,7 @@ function DinoPage({ d, go }) {
   const art = dinoPic(d.wiki, 'art', data), fossil = IMG[d.wiki] ? { src: IMG[d.wiki].fossil } : data && data.lead ? { src: data.lead } : null;
   const pic = view === 'art' ? (art || fossil) : (fossil || art);
   const e = ERAS.find(x => x.id === d.era);
-  useEffect(() => { say(`${d.name}. ${d.fact} ${d.wow}`); markSeen('dino:' + d.id); }, [d.id]);
+  useEffect(() => { auto(`${d.name}. ${d.fact} ${d.wow}`); markSeen('dino:' + d.id); }, [d.id]);
   return <div className="dp">
     <div className="dp-img">{pic ? <img src={pic.src} alt={d.name} /> : <div className="pic-wait">Loading…</div>}
       {art && fossil && art.src !== fossil.src && <div className="seg-dark"><button className={view === 'art' ? 'on' : ''} onClick={() => setView('art')}>How it looked</button><button className={view === 'fossil' ? 'on' : ''} onClick={() => setView('fossil')}>Real fossil / photo</button></div>}</div>
@@ -216,7 +223,7 @@ function SizeBar({ d }) {
 }
 function SizeLab() {
   const [id, setId] = useState('trex'); const d = DINOS.find(x => x.id === id); const pic = dinoPic(d.wiki, 'art');
-  useEffect(() => { say(`${d.name} was ${d.len} metres long. That’s about ${Math.max(1, Math.round(d.len / ELI))} of you lying head to toe!`); }, [id]);
+  useEffect(() => { auto(`${d.name} was ${d.len} metres long. That’s about ${Math.max(1, Math.round(d.len / ELI))} of you lying head to toe!`); }, [id]);
   return <>
     <h1 className="ex-h1">How big next to me?</h1>
     <div className="chips-row">{DINOS.map(x => <button key={x.id} className={'chip-s' + (x.id === id ? ' on' : '')} onClick={() => setId(x.id)}>{x.name}</button>)}</div>
